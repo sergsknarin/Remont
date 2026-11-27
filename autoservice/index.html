@@ -119,6 +119,7 @@ a.site{color:inherit;text-decoration:none}
 .sfoot{display:flex;gap:8px;margin-top:12px}
 .sfoot .chip{flex:1;text-align:center;padding:11px}
 nav button svg{display:block}#ca_list{padding-bottom:76px}
+.draft-note{padding:6px 14px 10px;font-size:13px;color:var(--mut)}
 .sgbox{position:fixed;z-index:60;overflow:auto;background:var(--card);border:1px solid var(--sep);border-radius:10px;box-shadow:0 8px 24px #0004;-webkit-overflow-scrolling:touch}
 .sgbox[hidden]{display:none}
 .sgbox button{display:block;width:100%;text-align:left;padding:11px 12px;border:0;border-bottom:1px solid var(--sep);background:transparent;color:var(--fg);font:inherit;font-size:16px}
@@ -165,6 +166,21 @@ const norm=s=>String(s||"").toLowerCase().replace(/ё/g,"е").replace(/[\s\-.\/]
 const WD=["Вс","Пн","Вт","Ср","Чт","Пт","Сб"],WDL=["Воскресенье","Понедельник","Вторник","Среда","Четверг","Пятница","Суббота"],MON=["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
 function tel(p){const d=String(p||"").replace(/[^\d+]/g,"");return d?`<a class="call" href="tel:${esc(d)}" aria-label="Позвонить">📞</a>`:""}
 function pill(s){const c=/выполн|закрыт|выдан/i.test(s)?"ok":/работ/i.test(s)?"w":/отмен|ждёт/i.test(s)?"g":"";return `<span class="pill ${c}">${esc(s==="Запланирована"?"План":s)}</span>`}
+// 0.34.4: черновики форм. Всё, что набрано в форме (запись, клиент, авто, комментарий, рекомендация), сохраняется в телефоне при вводе
+// и возвращается, если экран погас, страница перезагрузилась или вышли и вернулись. После отправки черновик удаляется.
+const DR_KEY="as_drafts",DR_TTL=12*3600e3;
+const drAll=()=>{const a=LSg(DR_KEY,{}),n=Date.now();for(const k in a)if(!a[k]||n-a[k].t>DR_TTL)delete a[k];return a};
+const drFields=()=>[...M.querySelectorAll(".frm input[id],.frm textarea[id],.frm select[id]")].filter(e=>e.type!=="file"&&e.type!=="password"&&e.type!=="hidden");
+const drSig=()=>{const f=drFields();return f.length?drCtx+"|"+f.map(e=>e.id).join(","):""};
+function drDrop(sg){if(!sg)return;const a=drAll();if(a[sg]){delete a[sg];LSs(DR_KEY,a)}}
+function drSave(){const sg=drSig();if(!sg)return;const v={};drFields().forEach(e=>v[e.id]=e.value);
+ const a=drAll();a[sg]={t:Date.now(),v,sel:sg.includes(",fr2")?sel:null};LSs(DR_KEY,a)}
+function drRestore(){const sg=drSig();if(!sg)return;const d=drAll()[sg];if(!d)return;let n=0;
+ for(const id in d.v){const e=document.getElementById(id);if(e&&e.value!==d.v[id]&&(d.v[id]||"")!==""){e.value=d.v[id];n++}}
+ if(d.sel&&!sel&&window.fc){sel=d.sel;fc.textContent=sel.title;n++}
+ if(n){const f=M.querySelector(".frm"),i=document.createElement("div");i.className="draft-note";i.textContent="Восстановлен несохранённый ввод";f.appendChild(i)}}
+new MutationObserver(ms=>{if(ms.some(m=>[...m.addedNodes].some(n=>n.nodeType===1&&(n.matches(".frm")||n.querySelector(".frm")))))drRestore()}).observe(M,{childList:true,subtree:true});
+M.addEventListener("input",drSave);   // только ввод пользователя: change при удалении поля из страницы мог бы записать черновик в чужую карточку
 function head(t,s,back){T.textContent=t;SUB.textContent=s||"";BACK.hidden=!back;backTo=back||null;const f=document.getElementById("ca_fab");if(f)f.hidden=true}
 BACK.onclick=()=>{if(backTo)backTo()};
 
@@ -242,7 +258,8 @@ const carTitle=c=>c?[(c.brand+" "+c.model).trim(),c.plate].filter(Boolean).join(
 function pendingAppts(d){return pend.filter(p=>p.type==="appt"&&p.date===d).map(p=>({tmp:p.file,time:p.time,status:"Ждёт ПК",car:p.title||"",client:"",reason:p.reason,post:(D.posts.find(x=>String(x.id)===String(p.post_id))||{}).name||"",phone:""}))}
 
 // ---------- экраны ----------
-function go(t){tab=t;for(const b of NAV.children)b.classList.toggle("cur",b.dataset.t===t);M.scrollTop=0;({cal,cli,car:cars,find,add:()=>sel?add():addMenu()})[t]()}
+let drCtx="";   // 0.34.4: к чему относится открытая форма (запись, машина) - чтобы черновик не попал в чужую карточку
+function go(t){drCtx="";tab=t;for(const b of NAV.children)b.classList.toggle("cur",b.dataset.t===t);M.scrollTop=0;({cal,cli,car:cars,find,add:()=>sel?add():addMenu()})[t]()}
 for(const b of NAV.children)b.onclick=()=>go(b.dataset.t);
 // ---------- «Записи»: день / месяц / все дни, поиск, статусы ----------
 const MONN=["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
@@ -379,6 +396,7 @@ function carList(){
 }
 function openCar(id,back){carOpen=true;carId=String(id);LSs("as_car",carId);tab="car";for(const b of NAV.children)b.classList.toggle("cur",b.dataset.t==="car");car(carId,back)}
 function car(id,back){
+ drCtx="c"+id;
  const c=id&&carById(id);
  if(!c){head("Авто","");M.innerHTML=`<p class="empty">Выберите машину в «Записях», «Клиентах» или найдите в «Поиске».</p>`;return}
  const cl=cliById(c.client)||{};const vis=D.appts.filter(a=>String(a.car)===String(c.id)).sort((a,b)=>b.start.localeCompare(a.start));
@@ -411,6 +429,7 @@ function findAppt(id){id=String(id);
   return p&&{id:null,tmp:p.file,start:p.date+" "+p.time,car:p.car_id||null,client:p.client_id||null,post:p.post_id,reason:p.reason,status:"Ждёт ПК",works:"",parts:"",title:p.title||""}}
  return D.appts.find(x=>String(x.id)===id)}
 function appt(id,back){
+ drCtx="a"+id;
  const a=findAppt(id);if(!a){back&&back();return}
  const c=carById(a.car),cl=cliById(a.client)||{},post=(D.posts.find(p=>String(p.id)===String(a.post))||{}).name||"";
  head(carTitle(c)||a.title||"Запись",dmy(a.start)+" "+a.start.slice(11,16)+(post?" · "+post:""),back);
@@ -601,10 +620,11 @@ async function flush(){
  if(n&&D)showSync();
 }
 async function send(o,blob){
+ const sg=drSig();
  const file=Date.now()+"-"+Math.random().toString(36).slice(2,8)+".json";
  const msg={...o,file,at:new Date().toISOString(),from:"телефон",q:true};
  if(blob){msg.img=file.replace(".json",".jpg");await idb("put",msg.img,blob)}
- pend.push(msg);LSs("as_pending",pend);
+ pend.push(msg);LSs("as_pending",pend);drDrop(sg);
  if(navigator.onLine&&!flushing)try{await sendOne(msg);msg.q=false}catch(e){msg.err=e.message}
  LSs("as_pending",pend);lastQ=!!msg.q;if(D)showSync();return msg;
 }
@@ -767,6 +787,6 @@ if("serviceWorker" in navigator)navigator.serviceWorker.register("../sw.js").cat
   const c=(D.cworks||[]).find(x=>norm(x.name)===norm(wn));
   pickAppt("work",{key:"lnk",ref:c||null,hist:null,n:wn,b:"",a:"",h:q.get("h")||(c&&c.h)||"",q:1})}
  else go("cal")}})();
-document.addEventListener("visibilitychange",async()=>{if(document.visibilityState==="visible"&&(tok()||vkProxy())&&D){flush();await load(false);if(["cal","cli"].includes(tab))go(tab)}});
+document.addEventListener("visibilitychange",async()=>{if(document.visibilityState==="visible"&&(tok()||vkProxy())&&D){flush();await load(false);if(["cal","cli"].includes(tab)&&!M.querySelector(".frm"))go(tab)}});   // 0.34.4: открытая форма не стирается, когда экран включили снова
 </script>
 </body></html>
