@@ -119,6 +119,11 @@ a.site{color:inherit;text-decoration:none}
 .sfoot{display:flex;gap:8px;margin-top:12px}
 .sfoot .chip{flex:1;text-align:center;padding:11px}
 nav button svg{display:block}#ca_list{padding-bottom:76px}
+.sgbox{position:fixed;z-index:60;overflow:auto;background:var(--card);border:1px solid var(--sep);border-radius:10px;box-shadow:0 8px 24px #0004;-webkit-overflow-scrolling:touch}
+.sgbox[hidden]{display:none}
+.sgbox button{display:block;width:100%;text-align:left;padding:11px 12px;border:0;border-bottom:1px solid var(--sep);background:transparent;color:var(--fg);font:inherit;font-size:16px}
+.sgbox button:last-child{border-bottom:0}
+.sgbox button.on,.sgbox button:active{background:var(--ph)}
 </style>
 </head>
 <body>
@@ -142,6 +147,7 @@ nav button svg{display:block}#ca_list{padding-bottom:76px}
  <div class="sfoot"><button class="chip" id="ca_s_td">Сегодня</button><button class="chip" id="ca_s_mo">Весь месяц</button><button class="chip" id="ca_s_all">Все дни</button></div>
 </div>
 <script src="../vk.js"></script>
+<script src="../suggest.js"></script>
 <script>
 "use strict";
 const API="https://cloud-api.yandex.net/v1/disk", DIR="app:/autoservice";
@@ -707,13 +713,30 @@ function pickCar(){
  pq.oninput=()=>{pickQ=pq.value;list()};list();
 }
 function restore(k){if(!window.fd)return;fd.value=k.d;ft.value=k.t;fdur.value=k.dur;fp.value=k.p;fk.value=k.k;fr2.value=k.r}
+// 0.34.3: подсказки марок и моделей (suggest.js). Источники: авто из базы ПК, «Справочник ремонта» этого же браузера, базовый список марок.
+function refDb(){return new Promise(res=>{try{if(!indexedDB.databases)return res(null);
+ indexedDB.databases().then(l=>{if(!l.some(d=>d.name==="repairRef"))return res(null);const rq=indexedDB.open("repairRef");rq.onerror=()=>res(null);
+  rq.onsuccess=()=>{try{const g=rq.result.transaction("kv").objectStore("kv").get("db");g.onsuccess=()=>{rq.result.close();res(g.result||null)};g.onerror=()=>res(null)}catch(e){res(null)}}}).catch(()=>res(null))}catch(e){res(null)}})}
+function baseDb(){return new Promise(res=>{if(window.BASE_DB)return res(window.BASE_DB);const sc=document.createElement("script");sc.src="../data/base.js";sc.onload=()=>res(window.BASE_DB||null);sc.onerror=()=>res(null);document.head.appendChild(sc)})}
+let sugB=null;
+async function sugData(){if(sugB)return sugB;const B=new Map();
+ const add=(b,m)=>{b=String(b||"").trim();if(!b)return;const k=norm(b);let e=B.get(k);if(!e){e={name:b,m:new Map()};B.set(k,e)}m=String(m||"").trim();if(m&&!e.m.has(norm(m)))e.m.set(norm(m),m)};
+ for(const c of D.cars||[])add(c.brand,c.model);
+ for(const src of [await refDb(),await baseDb()])if(src&&Array.isArray(src.brands))for(const b of src.brands){add(b.name);for(const m of b.models||[])add(b.name,m&&m.name)}
+ return sugB=B}
+async function brandSug(){const B=await sugData(),bl=document.getElementById("nbl"),ml=document.getElementById("nml");if(!bl||!ml||!window.nb)return;
+ const opt=a=>a.sort((x,y)=>x.localeCompare(y,"ru")).map(n=>`<option value="${esc(n)}">`).join("");
+ bl.innerHTML=opt([...B.values()].map(e=>e.name));
+ const fm=()=>{const e=B.get(norm(nb.value));ml.innerHTML=e?opt([...e.m.values()]):""};
+ nb.addEventListener("input",fm);nb.addEventListener("change",fm);fm()}
 function newClient(keep){
  head("Новый клиент","и его автомобиль",keep?()=>pickCar():()=>go("cli"));
  M.innerHTML=`<div class="blk frm"><label for="nn">Имя</label><input type="text" id="nn" autocapitalize="words">
   <label for="np">Телефон</label><input type="tel" id="np" placeholder="+7">
-  <label for="nb">Марка</label><input type="text" id="nb" autocapitalize="words"><label for="nm">Модель</label><input type="text" id="nm">
+  <label for="nb">Марка</label><input type="text" id="nb" list="nbl" autocomplete="off" autocapitalize="words"><datalist id="nbl"></datalist><label for="nm">Модель</label><input type="text" id="nm" list="nml" autocomplete="off"><datalist id="nml"></datalist>
   <label for="nl">Госномер</label><input type="text" id="nl" autocapitalize="characters"><label for="nv">VIN</label><input type="text" id="nv" autocapitalize="characters" maxlength="17"></div>
   <button class="btn" id="ns">Сохранить клиента</button><div class="err" id="ne"></div>`;
+ brandSug();
  ns.onclick=async()=>{if(!nn.value.trim()&&!np.value.trim()){ne.textContent="Укажите имя или телефон";return}ns.disabled=true;ne.textContent="Отправка…";
   const tmp="tmp-"+Date.now();
   try{await send({type:"client",tmp,name:nn.value.trim(),phone:np.value.trim(),brand:nb.value.trim(),model:nm.value.trim(),plate:nl.value.trim().toUpperCase(),vin:nv.value.replace(/\s/g,"").toUpperCase()});
@@ -725,9 +748,10 @@ function newClient(keep){
 // 0.22.0: ещё авто существующему клиенту (ПК 0.33.50+ понимает type:"car")
 function newCar(c,cl,back){
  head("Ещё авто",cl.name||"клиенту",()=>car(c.id,back));
- M.innerHTML=`<div class="blk frm"><label for="nb">Марка</label><input type="text" id="nb" autocapitalize="words"><label for="nm">Модель</label><input type="text" id="nm">
+ M.innerHTML=`<div class="blk frm"><label for="nb">Марка</label><input type="text" id="nb" list="nbl" autocomplete="off" autocapitalize="words"><datalist id="nbl"></datalist><label for="nm">Модель</label><input type="text" id="nm" list="nml" autocomplete="off"><datalist id="nml"></datalist>
   <label for="nl">Госномер</label><input type="text" id="nl" autocapitalize="characters"><label for="nv">VIN</label><input type="text" id="nv" autocapitalize="characters" maxlength="17"></div>
   <button class="btn" id="ns">Сохранить авто</button><div class="err" id="ne"></div>`;
+ brandSug();
  ns.onclick=async()=>{if(!(nb.value+nm.value+nl.value+nv.value).trim()){ne.textContent="Укажите марку, госномер или VIN";return}ns.disabled=true;ne.textContent="Отправка…";
   try{await send({type:"car",client_id:c.client,brand:nb.value.trim(),model:nm.value.trim(),plate:nl.value.trim().toUpperCase(),vin:nv.value.replace(/\s/g,"").toUpperCase()});
    sentDone("Авто отправлено: "+[nl.value.toUpperCase(),(nb.value+" "+nm.value).trim()].filter(Boolean).join(" · ")+" → "+(cl.name||"клиент"),()=>newCar(c,cl,back))}

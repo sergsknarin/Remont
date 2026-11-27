@@ -194,3 +194,9 @@ body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
 .reg .regkm button{padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font-size:15px}
 .reg details{margin:8px 0}.reg summary{cursor:pointer;color:var(--acc)}
 .modal p{overflow-wrap:anywhere}
+/* 0.34.3: свои подсказки в полях ввода (suggest.js) */
+.sgbox{position:fixed;z-index:60;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px #0004;-webkit-overflow-scrolling:touch}
+.sgbox[hidden]{display:none}
+.sgbox button{display:block;width:100%;text-align:left;padding:11px 12px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--fg);font:inherit;font-size:16px}
+.sgbox button:last-child{border-bottom:0}
+.sgbox button.on,.sgbox button:active{background:var(--bg)}
