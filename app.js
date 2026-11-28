@@ -1,6 +1,6 @@
 /* Справочник ремонта — шаг 4: фото (качество, подсказка, ⭐, память) */
 'use strict';
-const APP_VERSION = '0.36.1';
+const APP_VERSION = '0.36.2';
 // Настройки программы — config.js (JetService: своё имя, своё хранилище, только Jetour). Нет файла — общий справочник.
 const APP = Object.assign({ name: 'Справочник ремонта', db: 'repairRef', ls: 'rr_', only: '' }, window.APP_CFG || {});
 
@@ -109,7 +109,7 @@ function formBox(title, fields, val = {}) {
     fm.onsubmit = e => {
       e.preventDefault();
       const out = {}; fields.forEach(f => out[f.k] = fm.querySelector('#f_' + f.k).value.trim());
-      if (fields[0] && !out[fields[0].k]) { fm.querySelector('#f_' + fields[0].k).focus(); return; }
+      if (fields[0] && fields[0].req !== false && !out[fields[0].k]) { fm.querySelector('#f_' + fields[0].k).focus(); return; }
       m.remove(); res(out);
     };
   });
@@ -257,17 +257,39 @@ function allGroups(works) { return [...new Set(works.map(w => w.group))].sort((a
 const workFields = groups => [
   { k: 'name', label: 'Название работы' },
   { k: 'group', label: 'Раздел (через « / », можно новый)', list: groups },
-  { k: 'hours', label: 'Нормо-часы', type: 'num' },
-  { k: 'price', label: 'Цена, ₽', type: 'num' },
+  { k: 'hours', label: 'Норма времени, н/ч', type: 'num' },
+  { k: 'price', label: 'Цена от, ₽', type: 'num' },
+  { k: 'priceTo', label: 'Цена до, ₽ (если одна цена - оставьте пустым)', type: 'num' },
   { k: 'note', label: 'Примечание', type: 'area' }
 ];
+// Норма и цена: цена хранится как «от» (price) и необязательное «до» (priceTo); одно значение = точная цена
+const normFields = [
+  { k: 'hours', label: 'Норма времени, н/ч', type: 'num', req: false },
+  { k: 'price', label: 'Цена от, ₽', type: 'num' },
+  { k: 'priceTo', label: 'Цена до, ₽ (если одна цена - оставьте пустым)', type: 'num' }
+];
+const money = n => Math.round(n).toLocaleString('ru-RU').replace(/\u00a0/g, ' ');
+function priceText(w) {
+  const a = w.price, b = w.priceTo;
+  if (a != null && b != null && b !== a) return money(a) + '–' + money(b) + ' ₽';
+  if (a != null) return money(a) + ' ₽';
+  if (b != null) return 'до ' + money(b) + ' ₽';
+  return '';
+}
+const normText2 = w => [w.hours != null ? String(w.hours).replace('.', ',') + ' н/ч' : '', priceText(w)].filter(Boolean).join(' · ');
+// «от» не больше «до»: если перепутали - меняем местами
+function priceVals(r) {
+  let a = num(r.price), b = num(r.priceTo);
+  if (a != null && b != null && b < a) [a, b] = [b, a];
+  return { price: a, priceTo: b };
+}
 async function addWork(c, groupPrefix) {
   const eng = c.engine && c.model ? (c.model.engines || []).find(e => e.id === c.engine) : null;
   const where = c.brand.name + (c.model ? ' ' + c.model.name : '') + (eng ? ' · ⚙ ' + eng.name : '');
   const r = await formBox('Новая работа · ' + where, workFields(allGroups(worksFor(c.brand.id, c.model && c.model.id))), { group: groupPrefix });
   if (!r) return;
   DB.items.push({ id: newId('w'), brand: c.brand.id, model: c.model ? c.model.id : null, ...(eng ? { engine: eng.id } : {}),
-    name: r.name, group: r.group || 'Прочее', hours: num(r.hours), price: num(r.price), note: r.note });
+    name: r.name, group: r.group || 'Прочее', hours: num(r.hours), ...priceVals(r), note: r.note });
   await save(); render(); toast('Работа добавлена в «' + (r.group || 'Прочее') + '»');
 }
 // Объект работы, который можно менять. Для общей — спросить: только для марки (копия) или для всех.
@@ -286,7 +308,13 @@ async function editable(w, c) {
 async function editWork(w, c) {
   const r = await formBox('Изменить работу', workFields(allGroups(worksFor(c.brand.id, c.model && c.model.id))), w); if (!r) return;
   const o = await editable(w, c); if (!o) return;
-  Object.assign(o, { name: r.name, group: r.group || 'Прочее', hours: num(r.hours), price: num(r.price), note: r.note });
+  Object.assign(o, { name: r.name, group: r.group || 'Прочее', hours: num(r.hours), ...priceVals(r), note: r.note });
+  await save(); render(); toast('Сохранено');
+}
+async function editNorm(w, c) {
+  const r = await formBox('Норма и цена · ' + w.name, normFields, w); if (!r) return;
+  const o = await editable(w, c); if (!o) return;
+  Object.assign(o, { hours: num(r.hours), ...priceVals(r) });
   await save(); render(); toast('Сохранено');
 }
 async function deleteWork(w, c) {
@@ -322,7 +350,7 @@ function renderGroup(v, works, groups) {
   if (here.length) {
     html += '<h2>Работы</h2>' + rowsHtml(here.map(w => {
       h[w.id] = () => go({ type: 'work', id: w.id });
-      return { k: w.id, t: esc(w.name), s: w.hours != null ? w.hours + ' н/ч' : '' };
+      return { k: w.id, t: esc(w.name), s: normText2(w) };
     }));
   }
   const c = ctx(), adds = [['work', 'Работа']];
@@ -371,7 +399,8 @@ function renderWork(v, w, c) {
     ${s.photo ? `<button class="sth" data-sph="${s.photo}" aria-label="Фото к пункту"><img data-src="${s.photo}" alt=""></button>` : ''}
     ${ed ? `${sub ? '' : `<button class="mini" data-addsub="${s.id}" aria-label="Подпункт">+</button>`}<button class="mini" data-es="${s.id}" data-p="${parent || ''}" aria-label="Изменить">✎</button><button class="mini del" data-ds="${s.id}" data-p="${parent || ''}" aria-label="Удалить">✕</button>` : ''}</div>`;
   v.innerHTML = `<div class="card"><h1>${esc(w.name)}</h1>
-    <div class="meta">${esc(c.brand.name)}${c.model ? ' ' + esc(c.model.name) : ''}${w.engine && c.model ? ' · ⚙ ' + esc(((c.model.engines || []).find(e => e.id === w.engine) || {}).name || '') : ''} · ${esc(w.group)}${w.hours != null ? ' · ' + w.hours + ' н/ч' : ''}${w.price != null ? ' · ' + w.price + ' ₽' : ''}</div>
+    <div class="meta">${esc(c.brand.name)}${c.model ? ' ' + esc(c.model.name) : ''}${w.engine && c.model ? ' · ⚙ ' + esc(((c.model.engines || []).find(e => e.id === w.engine) || {}).name || '') : ''} · ${esc(w.group)}</div>
+    <button class="normbar" id="wNorm" aria-label="Изменить норму и цену"><span><b>${w.hours != null ? esc(String(w.hours).replace('.', ',')) : '—'}</b> н/ч</span><span><b>${esc(priceText(w) || 'цена не задана')}</b></span><i>✎</i></button>
     ${w.note ? `<div class="note">${esc(w.note)}</div>` : ''}
     ${isOwner() && privRec(w.id) ? `<button class="mini" id="wPriv">${privRec(w.id).private ? '🔒 Скрыто от друзей - показать' : '👁 Видно друзьям - скрыть'}</button>` : ''}
     <div class="sec"><h2>Инструкция</h2>${ed ? '<button class="mini" id="eInstr" aria-label="Изменить инструкцию">✎</button>' : ''}</div>
@@ -390,8 +419,9 @@ function renderWork(v, w, c) {
     ${typeof videosHtml === 'function' ? videosHtml(w) : ''}
     <div class="meta">Источник: ${src}</div>
     <div class="btns"><button id="wMode" class="pri">${ed ? 'Готово' : 'Править'}</button><button id="wReset">Сбросить отметки</button></div>
-    <div class="btns"><button id="wEdit">Название, раздел, норма</button><button id="wDel" class="danger">Удалить работу</button></div></div>`;
+    <div class="btns"><button id="wEdit">Название и раздел</button><button id="wDel" class="danger">Удалить работу</button></div></div>`;
   $('#wEdit').onclick = () => editWork(w, c);
+  $('#wNorm').onclick = () => editNorm(w, c);
   $('#wDel').onclick = () => deleteWork(w, c);
   $('#wMode').onclick = () => { state.edit = !ed; render(); };
   $('#wReset').onclick = async () => { if (await confirmBox('Снять все отметки и очистить значения?', 'Сбросить')) { pr.done = []; pr.vals = {}; await save(); render(); } };

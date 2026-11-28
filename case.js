@@ -75,7 +75,7 @@ function quickWork() {
     <label>Модель</label><input id="wM" list="wMl" value="${esc(c.model ? c.model.name : '')}" placeholder="Dashing"><datalist id="wMl"></datalist>
     <label>Работа * <span class="muted">(начните вводить: «рад печ», «колод пер»)</span></label><input id="wN" placeholder="Замена радиатора печки"><div id="wSug" class="wsug"></div>
     <label>Раздел</label><input id="wG" list="wGl" placeholder="Охлаждение"><datalist id="wGl">${groups.map(g => `<option value="${esc(g)}">`).join('')}</datalist>
-    <div class="row2"><div><label>Нормо-часы</label><input id="wH" inputmode="decimal"></div><div><label>Цена, ₽</label><input id="wP" inputmode="decimal"></div></div>
+    <div class="row2"><div><label>Норма, н/ч</label><input id="wH" inputmode="decimal"></div><div><label>Цена от, ₽</label><input id="wP" inputmode="decimal"></div><div><label>до, ₽</label><input id="wP2" inputmode="decimal"></div></div>
     <label>Пункты (каждый с новой строки)</label><textarea id="wS" rows="5" placeholder="Слить антифриз&#10;Снять панель / кожух&#10;Заменить радиатор&#10;Залить, прогнать воздух, проверить течь"></textarea>
     <label>Заметка</label><input id="wNote" placeholder="Что важно, артикул…">
     <label>Фото</label><input id="wPh" type="file" accept="image/*" multiple>
@@ -92,6 +92,7 @@ function quickWork() {
       const w = list[+bt.dataset.s]; picked = w; $m('#wN').value = w.name; $m('#wG').value = w.group || '';
       if (w.hours != null) $m('#wH').value = String(w.hours).replace('.', ',');
       if (w.price != null) $m('#wP').value = w.price;
+      if (w.priceTo != null) $m('#wP2').value = w.priceTo;
       if (w.steps && w.steps.length && !$m('#wS').value.trim()) $m('#wS').value = w.steps.map(s => s.text).join('\n');
       $m('#wSug').innerHTML = '';
     });
@@ -109,7 +110,7 @@ function quickWork() {
     if (mn && !md) { md = { id: newId('m'), name: mn }; b.models.push(md); }
     const steps = $m('#wS').value.split('\n').map(t => t.trim()).filter(Boolean).map(t => ({ id: newId('s'), text: t, sub: [] }));
     const w = { id: newId('w'), brand: b.id, model: md ? md.id : null, name, group: $m('#wG').value.trim() || (picked && picked.group) || 'Прочее',
-      hours: num($m('#wH').value), price: num($m('#wP').value), note: $m('#wNote').value.trim(), steps, params: (picked && picked.params ? structuredClone(picked.params) : []) };
+      hours: num($m('#wH').value), ...priceVals({ price: $m('#wP').value, priceTo: $m('#wP2').value }), note: $m('#wNote').value.trim(), steps, params: (picked && picked.params ? structuredClone(picked.params) : []) };
     if (picked && picked.instr) w.instr = picked.instr;
     DB.items.push(w);
     const files = [...$m('#wPh').files];
