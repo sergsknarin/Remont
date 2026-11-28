@@ -2,7 +2,7 @@
    Марки · Работа · Ошибки · ТО · ＋ Добавить. Экраны прежние, вкладки только переключают их. */
 'use strict';
 
-const TABS = [['brands', '🚗', 'Марки'], ['work', '🔧', 'Работа'], ['codes', '⚠️', 'Ошибки'], ['to', '🛢', 'ТО'], ['add', '＋', 'Добавить']];
+const TABS = [['brands', '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16V11l2-5h10l2 5v5"/><path d="M3 16h18v3H3zM7 13h.01M17 13h.01"/></svg>', 'Марки'], ['work', '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.1L3.5 17.2a1.8 1.8 0 0 0 2.6 2.6l5.8-5.8a4 4 0 0 0 5.1-5.4l-2.4 2.4-2.2-.5-.5-2.2z"/></svg>', 'Работа'], ['codes', '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></svg>', 'Ошибки'], ['to', '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 6.2 6 10.5A6 6 0 0 1 6 13.5C6 9.2 12 3 12 3z"/></svg>', 'ТО'], ['add', '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>', 'Добавить']];   // 0.36.0: значки как в Автосервисе
 const carPath = () => state.path.filter(p => p.type === 'brand' || p.type === 'model');
 
 function tabNow() {

@@ -1,16 +1,16 @@
-:root{--bg:#f4f5f7;--card:#fff;--fg:#1c2128;--muted:#6b7480;--line:#e2e5e9;--acc:#d9622b;--top:#1f2a36}
-@media (prefers-color-scheme:dark){:root{--bg:#12161b;--card:#1b2128;--fg:#e8ebee;--muted:#8b949e;--line:#2a323b;--top:#0d1116}}
+:root{--bg:#f4f5f8;--card:#fff;--fg:#14181f;--muted:#6b7280;--line:#e5e7eb;--acc:#2563eb;--accbg:#e8efff;--top:#f4f5f8;--shadow:0 1px 2px rgba(16,24,40,.06),0 4px 14px rgba(16,24,40,.06)}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1116;--card:#171b22;--fg:#eef1f6;--muted:#97a0ae;--line:#262c36;--acc:#4f8cff;--accbg:#1b2742;--top:#0e1116;--shadow:0 1px 2px rgba(0,0,0,.4)}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--top);color:#fff}
-.crumbs{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.icon{background:none;border:0;color:#fff;font-size:22px;width:40px;height:40px;border-radius:8px}
-.icon:active{background:#ffffff22}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 6px;background:var(--top);color:var(--fg)}
+.crumbs{flex:1;font-weight:700;font-size:21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon{background:none;border:0;color:var(--fg);font-size:22px;width:40px;height:40px;border-radius:12px}
+.icon:active{background:var(--line)}
 .search{padding:10px 12px;background:var(--bg);position:sticky;top:60px;z-index:4}
-.search input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);font-size:16px}
+.search input{width:100%;padding:12px 14px;border:0;box-shadow:var(--shadow);border-radius:14px;background:var(--card);color:var(--fg);font-size:16px}
 main{padding:0 12px 40px;max-width:760px;margin:0 auto}
-.list{background:var(--card);border-radius:12px;overflow:hidden;border:1px solid var(--line)}
-.row{display:flex;align-items:center;gap:10px;padding:13px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+.list{background:var(--card);border-radius:16px;overflow:hidden;box-shadow:var(--shadow)}
+.row{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line);cursor:pointer}
 .row:last-child{border-bottom:0}
 .row:active{background:var(--line)}
 .row .t{flex:1}
@@ -18,7 +18,7 @@ main{padding:0 12px 40px;max-width:760px;margin:0 auto}
 .row .n{color:var(--muted);font-size:13px;min-width:24px;text-align:right}
 .row .ch{color:var(--muted)}
 h2{font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:18px 4px 8px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card{background:var(--card);box-shadow:var(--shadow);border-radius:16px;padding:16px}
 .card h1{font-size:20px;margin:0 0 12px}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px}
 .kv dt{color:var(--muted)}.kv dd{margin:0}
@@ -181,7 +181,8 @@ details summary{cursor:pointer;color:var(--acc);font-size:14px;padding:6px 0}
 body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(5,1fr);background:var(--card);border-top:1px solid var(--line);padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
 .tabs button{background:none;border:0;color:var(--muted);font:11px system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;padding:2px 0}
-.tabs button b{font-size:21px;font-weight:400;line-height:1.1}
+.tabs button b{font-size:21px;font-weight:400;line-height:1}
+.tabs button svg{display:block}
 .tabs button.cur{color:var(--acc)}
 .chips{display:flex;gap:6px;flex-wrap:wrap}.chips button{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:16px;padding:7px 13px;font-size:14px}
 .chips button.cur{background:var(--acc);border-color:var(--acc);color:#fff}
@@ -200,3 +201,12 @@ body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
 .sgbox button{display:block;width:100%;text-align:left;padding:11px 12px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--fg);font:inherit;font-size:16px}
 .sgbox button:last-child{border-bottom:0}
 .sgbox button.on,.sgbox button:active{background:var(--bg)}
+
+/* 0.36.0: оформление в одном стиле с Автосервисом */
+h2{font-size:12.5px;font-weight:650}
+.btns .pri{background:var(--acc);border-color:var(--acc)}
+.btns button{border-radius:12px;padding:13px;font-weight:600}
+.add{border-radius:14px;border-color:var(--acc);color:var(--acc);background:var(--accbg)}
+.mini{border-radius:10px}
+.modal .box{border-radius:20px 20px 0 0}
+.card h1{font-size:22px}
