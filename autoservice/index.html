@@ -418,6 +418,14 @@ const AVC=["#2563eb","#0d9488","#d97706","#7c3aed","#db2777","#059669","#dc2626"
 function avatar(n){n=String(n||"").trim();const w=n.split(/\s+/).filter(Boolean),i=((w[0]||"?")[0]+(w[1]?w[1][0]:"")).toUpperCase();let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))>>>0;return `<span class="av" style="background:${AVC[h%AVC.length]}">${esc(i)}</span>`}
 // ---------- 0.35.2: карточка клиента: машины клиента, добавить авто, удалить авто ----------
 const carGone=id=>pend.some(p=>p.type==="cardel"&&String(p.car_id)===String(id));
+// свайп вправо по строке = удалить (порог 90px); горизонтальный жест не мешает прокрутке
+function swipeDel(rows,fn){rows.forEach(r=>{let x0,y0,dx=0,on=null;
+ r.addEventListener("touchstart",e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY;dx=0;on=null;r.style.transition="none"},{passive:true});
+ r.addEventListener("touchmove",e=>{const t=e.touches[0],mx=t.clientX-x0,my=t.clientY-y0;
+  if(on===null&&(Math.abs(mx)>10||Math.abs(my)>10))on=Math.abs(mx)>Math.abs(my)*1.5&&mx>0;
+  if(!on)return;dx=Math.max(0,Math.min(mx,160));r.style.transform="translateX("+dx+"px)";r.style.background=dx>=90?"#fde2e2":"";r.dataset.sw=dx>=90?"1":""},{passive:true});
+ const end=()=>{const go=on&&dx>=90;r.style.transition="transform .2s";r.style.transform="";r.style.background="";r.dataset.sw="";if(go){r.dataset.noclick="1";setTimeout(()=>delete r.dataset.noclick,400);fn(r)}on=null;dx=0};
+ r.addEventListener("touchend",end);r.addEventListener("touchcancel",()=>{r.style.transform="";r.style.background="";on=null})})}
 async function delCarFlow(c,after){
  const n=D.appts.filter(a=>String(a.car)===String(c.id)).length;
  if(n){alert("У авто "+carTitle(c)+" есть записи ("+n+"). С телефона такое авто не удаляется, чтобы не потерять историю. Удалите его на компьютере.");return}
@@ -429,14 +437,15 @@ function clientCard(id,back){
  const all=D.cars.filter(x=>String(x.client)===String(cl.id)),cars=all.filter(x=>!carGone(x.id)),gone=all.length-cars.length;
  head(cl.name||"Без имени",cl.phone||"",back);
  let h=cl.phone?`<div class="blk"><div class="fld"><div>Телефон</div><div>${esc(cl.phone)} ${tel(cl.phone)}</div></div></div>`:"";
- h+=`<div class="bh">Автомобили: ${cars.length}</div>`;
+ h+=`<div class="bh">Автомобили: ${cars.length}${cars.length?" · смахните вправо, чтобы удалить":""}</div>`;
  h+=cars.length?`<div class="blk">${cars.map(x=>`<div class="row tap" data-car="${esc(x.id)}">${plateHtml(x.plate)}<div class="m"><div>${esc((x.brand+" "+x.model).trim()||"Авто")}</div><div>${esc([x.year,x.vin].filter(Boolean).join(" · "))}</div></div><button class="mini del" data-del="${esc(x.id)}" aria-label="Удалить авто">🗑</button></div>`).join("")}</div>`:`<p class="empty">У клиента пока нет авто</p>`;
  if(gone)h+=`<p class="empty" style="padding:6px">Удаление отправлено на компьютер: ${gone}</p>`;
  h+=`<button class="btn" id="kAdd">＋ Добавить авто</button><button class="btn sec" id="kAppt">Записать на сервис</button>`;
  M.innerHTML=h;
  const again=()=>clientCard(id,back);
- M.querySelectorAll(".row.tap[data-car]").forEach(r=>r.onclick=e=>{if(e.target.closest("button,a"))return;openCar(r.dataset.car,again)});
+ M.querySelectorAll(".row.tap[data-car]").forEach(r=>r.onclick=e=>{if(e.target.closest("button,a")||r.dataset.noclick)return;openCar(r.dataset.car,again)});
  M.querySelectorAll("[data-del]").forEach(b=>b.onclick=e=>{e.stopPropagation();const c=carById(b.dataset.del);if(c)delCarFlow(c,again)});
+ swipeDel(M.querySelectorAll(".row.tap[data-car]"),r=>{const c=carById(r.dataset.car);if(c)delCarFlow(c,again)});
  kAdd.onclick=()=>newCar({id:null,client:cl.id},cl,again);
  kAppt.onclick=()=>{const c0=cars[0];sel={car_id:c0?c0.id:null,client_id:cl.id,title:(c0?carTitle(c0)+" · ":"")+(cl.name||"")};go("add")};
 }
