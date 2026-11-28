@@ -432,6 +432,16 @@ function askSheet(title,text,okLabel,danger,hideCancel){return new Promise(res=>
  o.onclick=e=>{if(e.target===o)done(false);const y=e.target.dataset&&e.target.dataset.y;if(y!=null)done(y==="1")};
  document.body.appendChild(o)})}
 const infoSheet=(t,x)=>askSheet(t,x,"Понятно",false,true);
+// свайп влево по строке = позвонить клиенту (порог 90px); без телефона строка просто возвращается
+function swipeCall(rows,phoneOf){rows.forEach(r=>{let x0,y0,dx=0,on=null;
+ r.addEventListener("touchstart",e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY;dx=0;on=null;r.style.transition="none"},{passive:true});
+ r.addEventListener("touchmove",e=>{const t=e.touches[0],mx=t.clientX-x0,my=t.clientY-y0;
+  if(on===null&&(Math.abs(mx)>10||Math.abs(my)>10))on=Math.abs(mx)>Math.abs(my)*1.5&&mx<0;
+  if(!on)return;dx=Math.min(0,Math.max(mx,-160));r.style.transform="translateX("+dx+"px)";r.style.background=dx<=-90?"#dcf5e8":""},{passive:true});
+ const reset=()=>{r.style.transition="transform .2s";r.style.transform="";r.style.background=""};
+ r.addEventListener("touchend",()=>{const go=on&&dx<=-90;reset();if(go){r.dataset.noclick="1";setTimeout(()=>delete r.dataset.noclick,400);
+   const d=String(phoneOf(r)||"").replace(/[^\d+]/g,"");if(d)location.href="tel:"+d;else infoSheet("Нет телефона","У клиента не указан номер.")}on=null;dx=0});
+ r.addEventListener("touchcancel",()=>{reset();on=null})})}
 // свайп вправо по строке = удалить (порог 90px); горизонтальный жест не мешает прокрутке
 function swipeDel(rows,fn){rows.forEach(r=>{let x0,y0,dx=0,on=null;
  r.addEventListener("touchstart",e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY;dx=0;on=null;r.style.transition="none"},{passive:true});
@@ -471,7 +481,8 @@ function cliList(){
  h+=`<div class="blk">`;for(const c of list){const cars=D.cars.filter(x=>String(x.client)===String(c.id));
   h+=`<div class="row tap" data-cli="${esc(c.id)}">${avatar(c.name)}<div class="m"><div>${esc(c.name||"Без имени")}</div><div>${cars.map(x=>`<span class="cl" data-car="${x.id}">${esc(carTitle(x))}</span>`).join(", ")||esc(c.phone)}</div></div>${tel(c.phone)}</div>`}
  box.innerHTML=h+`</div>`;
- box.querySelectorAll(".row.tap[data-cli]").forEach(r=>r.onclick=e=>{if(e.target.closest("a"))return;const s=e.target.closest(".cl");if(s&&s.dataset.car)openCar(s.dataset.car,()=>go("cli"));else clientCard(r.dataset.cli,()=>go("cli"))});
+ box.querySelectorAll(".row.tap[data-cli]").forEach(r=>r.onclick=e=>{if(e.target.closest("a")||r.dataset.noclick)return;const s=e.target.closest(".cl");if(s&&s.dataset.car)openCar(s.dataset.car,()=>go("cli"));else clientCard(r.dataset.cli,()=>go("cli"))});
+ swipeCall(box.querySelectorAll(".row.tap[data-cli]"),r=>(cliById(r.dataset.cli)||{}).phone);
 }
 let carQ="",carTimer,carOpen=false;
 // «Авто»: список машин - сначала записанные на сегодня, потом по последнему визиту (свежие сверху)
@@ -838,7 +849,8 @@ function pickAppt(kind,pre){   // pre - работа, пришедшая из с
  let h=`<div class="blk">`;for(const a of list){const c=carById(a.car),cl=cliById(a.client)||{};
   h+=`<div class="row tap" data-k="${esc(akey(a))}"><span class="time">${a.start.slice(0,10)===t?a.start.slice(11,16):dmy(a.start).slice(0,5)}</span><div class="m"><div>${esc(carTitle(c)||a.title||"Без авто")}</div><div>${esc([cl.name,a.reason].filter(Boolean).join(" · "))}</div></div>${pill(a.status)}</div>`}
  M.innerHTML=h+`</div>`;
- M.querySelectorAll(".row.tap").forEach(r=>r.onclick=()=>{const a=findAppt(r.dataset.k);if(!a)return;const bk=()=>appt(akey(a),()=>go("cal"));if(pre){chosen=[pre];itemReview(kind,a,bk)}else{itemQ="";itemPick(kind,a,bk)}});
+ M.querySelectorAll(".row.tap").forEach(r=>r.onclick=()=>{if(r.dataset.noclick)return;const a=findAppt(r.dataset.k);if(!a)return;const bk=()=>appt(akey(a),()=>go("cal"));if(pre){chosen=[pre];itemReview(kind,a,bk)}else{itemQ="";itemPick(kind,a,bk)}});
+ swipeCall(M.querySelectorAll(".row.tap[data-k]"),r=>{const a=findAppt(r.dataset.k);return a&&(cliById(a.client)||{}).phone});
 }
 function add(){
  head("Новая запись","попадёт в программу, когда ПК включён",()=>{sel=null;addMenu()});
