@@ -118,6 +118,26 @@ body.home .top{padding-bottom:0}
 .ap .acl{font-size:13px}
 .ap .arz{font-size:13.5px;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .ap .act{margin:0;width:40px;height:40px;padding:0;justify-content:center;border-radius:12px;background:var(--tbg);color:var(--tint);align-self:center}
+.lnk{padding:14px}.lnk .btn.sec{background:var(--ph);border-color:transparent}
+.lnk .lk-t{font-weight:700;font-size:16px;padding:2px 2px 8px}.lnk .lk-u{font-size:12.5px;word-break:break-all;background:var(--ph);border-radius:10px;padding:9px 10px;color:var(--mut);user-select:all}
+.lnk .lk-b{margin-top:10px;display:flex;flex-direction:column;gap:8px}.lnk .lk-b2{margin-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px}.lnk .lk-b2 .btn,.lnk .lk-b .btn{margin:0}.lnk .lk-h{font-size:12.5px;margin-top:10px}
+/* 0.35.0: общее оформление экранов */
+.top .t{font-size:24px}
+.sync{margin-top:0}
+.row{padding:12px 14px}
+.row .m div:first-child{font-weight:600}
+.call{display:inline-grid;place-items:center;width:40px;height:40px;padding:0;border-radius:12px;background:var(--okbg);font-size:18px;flex:none}
+.av{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px}
+.blk .empty{padding:14px 10px}
+.kpis.c3{grid-template-columns:repeat(3,1fr)}
+.kpis.c3 .kp b{font-size:17px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;background:var(--card);color:var(--fg);border:0;border-radius:16px;box-shadow:var(--shadow);padding:14px;font:inherit;font-family:inherit;cursor:pointer;min-height:104px}
+.tile svg{color:var(--tint);margin-bottom:6px}
+.tile b{font-size:16px;font-weight:650}
+.tile span{font-size:12.5px;color:var(--mut)}
+.tile.big{grid-column:1/-1;background:var(--tint);color:#fff;min-height:96px}
+.tile.big svg,.tile.big span{color:#fff;opacity:.92}
 .fab{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 74px);width:56px;height:56px;border-radius:18px;border:0;background:var(--tint);color:#fff;box-shadow:0 8px 22px rgba(37,99,235,.4);display:grid;place-items:center;cursor:pointer;z-index:6}
 .fab[hidden]{display:none}
 .shade{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}
@@ -392,13 +412,15 @@ function cli(){
  cn.onclick=()=>newClient(null);
  cq.oninput=()=>{cliQ=cq.value;clearTimeout(cliTimer);cliTimer=setTimeout(cliList,200)};cliList();
 }
+const AVC=["#2563eb","#0d9488","#d97706","#7c3aed","#db2777","#059669","#dc2626","#0369a1"];
+function avatar(n){n=String(n||"").trim();const w=n.split(/\s+/).filter(Boolean),i=((w[0]||"?")[0]+(w[1]?w[1][0]:"")).toUpperCase();let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))>>>0;return `<span class="av" style="background:${AVC[h%AVC.length]}">${esc(i)}</span>`}
 function cliList(){
  const box=document.getElementById("cl");if(!box)return;const list=clientsMatching(cliQ);
  const pc=pend.filter(p=>p.type==="client"||p.type==="car");   // 0.22.0: отправлено с телефона, ПК ещё не внёс
  let h=pc.length?`<div class="bh">Ждут компьютер</div><div class="blk">`+pc.map(p=>`<div class="row"><div class="m"><div>${esc(p.type==="client"?(p.name||p.phone):((cliById(p.client_id)||{}).name||"Клиент"))}</div><div>${esc([p.plate,(p.brand+" "+p.model).trim(),p.type==="car"?"ещё авто":""].filter(Boolean).join(" · ")||"без машины")}</div></div><span class="r">⏳</span></div>`).join("")+`</div>`:"";
  if(!list.length){box.innerHTML=h+`<p class="empty">Никого не нашлось</p>`;return}
  h+=`<div class="blk">`;for(const c of list){const cars=D.cars.filter(x=>String(x.client)===String(c.id));
-  h+=`<div class="row tap" data-car="${cars.length?cars[0].id:""}"><div class="m"><div>${esc(c.name||"Без имени")}</div><div>${cars.map(x=>`<span class="cl" data-car="${x.id}">${esc(carTitle(x))}</span>`).join(", ")||esc(c.phone)}</div></div>${tel(c.phone)}</div>`}
+  h+=`<div class="row tap" data-car="${cars.length?cars[0].id:""}">${avatar(c.name)}<div class="m"><div>${esc(c.name||"Без имени")}</div><div>${cars.map(x=>`<span class="cl" data-car="${x.id}">${esc(carTitle(x))}</span>`).join(", ")||esc(c.phone)}</div></div>${tel(c.phone)}</div>`}
  box.innerHTML=h+`</div>`;
  box.querySelectorAll(".row.tap").forEach(r=>r.onclick=e=>{if(e.target.closest("a"))return;const s=e.target.closest(".cl");const id=s?s.dataset.car:r.dataset.car;if(id)openCar(id,()=>go("cli"))});
 }
@@ -433,14 +455,14 @@ function car(id,back){
  const cl=cliById(c.client)||{};const vis=D.appts.filter(a=>String(a.car)===String(c.id)).sort((a,b)=>b.start.localeCompare(a.start));
  const km=(vis.find(a=>a.km>0)||{}).km||0;const spent=vis.reduce((s,a)=>s+(+a.sum||0),0);
  head(c.plate||(c.brand+" "+c.model),[c.plate?(c.brand+" "+c.model).trim():"",c.year,c.engine].filter(Boolean).join(" · "),back);
- let h=`<div class="blk"><div class="fld"><div>VIN</div><div>${esc(c.vin||"—")}</div></div><div class="fld"><div>Владелец</div><div>${esc(cl.name||"—")} ${tel(cl.phone)}</div></div><div class="fld"><div>Пробег</div><div>${km?km.toLocaleString("ru")+" км":"нет данных"}</div></div></div>`;
- h+=`<div class="bh">Сводка</div><div class="blk"><div class="fld"><div>Визитов / потрачено</div><div>${vis.length} · ${Math.round(spent).toLocaleString("ru")} ₽</div></div>${toFld(c.id)}</div>`;
+ let h=`<div class="kpis c3"><div class="kp"><b>${vis.length}</b><span>визитов</span></div><div class="kp ok"><b>${Math.round(spent).toLocaleString("ru")} ₽</b><span>потрачено</span></div><div class="kp w"><b>${km?km.toLocaleString("ru"):"—"}</b><span>пробег, км</span></div></div><div class="blk"><div class="fld"><div>VIN</div><div>${esc(c.vin||"—")}</div></div><div class="fld"><div>Владелец</div><div>${esc(cl.name||"—")} ${tel(cl.phone)}</div></div></div>`;
+ {const tf=toFld(c.id);if(tf)h+=`<div class="bh">Сводка</div><div class="blk">${tf}</div>`}
  const recs=vis.filter(a=>a.rec).slice(0,3).map(a=>({when:dmy(a.start),text:a.rec})).concat((D.est||[]).filter(e=>String(e.car)===String(c.id)).map(e=>({when:"смета",text:e.name}))).concat(pend.filter(p=>p.type==="recommend"&&String(p.car_id)===String(c.id)).map(p=>({when:"ждёт ПК",text:p.text})));
  if(recs.length){h+=`<div class="bh">Рекомендации</div><div class="blk">`;for(const r of recs)h+=`<div class="row"><div class="m"><div>${esc(r.text)}</div><div>${esc(r.when)}</div></div></div>`;h+=`</div>`}
  h+=`<div class="bh">История</div>`;
  if(!vis.length)h+=`<p class="empty">Визитов ещё не было</p>`;
  else{h+=`<div class="blk">`;for(const v of vis){const det=[v.works,v.parts].filter(Boolean).join(" · ");h+=`<div class="row tap" data-id="${v.id}"><div class="m"><div>${esc(v.reason||"Визит")}</div>${det?`<div class="det">${esc(det)}</div>`:""}</div><span class="r">${dmy(v.start)}<br>${v.km?v.km.toLocaleString("ru")+" км<br>":""}${Math.round(+v.sum||0).toLocaleString("ru")} ₽</span></div>`}h+=`</div>`}
- h+=`<button class="btn" id="cAppt">＋ Записать на сервис</button><button class="btn sec" id="cRec">Добавить рекомендацию</button><button class="btn sec" id="cRef">📖 Справочник ремонта</button><div id="recBox"></div>${c.client?`<button class="btn sec" id="cMore">＋ Ещё авто этому клиенту</button>`:""}`;
+ h+=`<button class="btn" id="cAppt">＋ Записать на сервис</button><button class="btn sec" id="cLnk">🔗 Ссылка для клиента</button><div id="lnkBox"></div><button class="btn sec" id="cRec">Добавить рекомендацию</button><button class="btn sec" id="cRef">📖 Справочник ремонта</button><div id="recBox"></div>${c.client?`<button class="btn sec" id="cMore">＋ Ещё авто этому клиенту</button>`:""}`;
  {const pc=pend.filter(p=>p.type==="carphoto"&&String(p.car_id)===String(c.id)).length,ap=D.appts.filter(a=>String(a.car)===String(c.id)).reduce((s,a)=>s+(a.nfiles||0),0);   // 0.27.0
   h+=`<div class="bh">Фото авто: в записях на ПК ${ap}${pc?", в базу знаний с телефона "+pc:""}</div><input type="file" id="cPf" accept="image/*" multiple hidden><button class="btn sec" id="cPb">📷 Фото авто</button><div id="cPc"></div><div class="err" id="cPs" style="color:var(--fg)"></div>`}
  M.innerHTML=h;
@@ -448,9 +470,53 @@ function car(id,back){
  M.querySelectorAll(".row.tap[data-id]").forEach(r=>r.onclick=()=>appt(r.dataset.id,()=>openCar(c.id,back)));
  cAppt.onclick=()=>{sel={car_id:c.id,client_id:c.client,title:carTitle(c)+(cl.name?" · "+cl.name:"")};go("add")};
  if(window.cMore)cMore.onclick=()=>newCar(c,cl,back);
+ cLnk.onclick=()=>clientLink(c,cl);
  cRef.onclick=()=>{location.href="../?brand="+encodeURIComponent(c.brand||"")+"&model="+encodeURIComponent(c.model||"")};   // связь со справочником (тот же сайт)
  cRec.onclick=()=>{recBox.innerHTML=`<div class="blk frm"><label for="rt">Что рекомендуете</label><textarea id="rt" placeholder="Колодки передние 30%, менять через 5 т.км"></textarea></div><button class="btn" id="rs">Сохранить рекомендацию</button><div class="err" id="re"></div>`;rt.focus();
   rs.onclick=async()=>{if(!rt.value.trim())return;rs.disabled=true;try{await send({type:"recommend",car_id:c.id,text:rt.value.trim()});car(c.id,back)}catch(e){re.textContent=e.message;rs.disabled=false}}};
+}
+// ---------- 0.35.0: ссылка для клиента из карточки авто ----------
+// Ключи, выданные с телефона, лежат на Диске в app:/autoservice/phone_links.json (links - выданные, revoked - отозванные, в том числе выданные на ПК).
+// Облачная функция 1.5.0 принимает и их, и ссылки с ПК (data.json). Страница клиента - сайт /my/#k=ключ.
+const PL_PATH=DIR+"/phone_links.json";
+const linkUrl=k=>new URL("../my/",location.href).href+"#k="+k;
+async function plLoad(){const x=(await ydGetJson(PL_PATH))||{};return{links:Array.isArray(x.links)?x.links:[],revoked:Array.isArray(x.revoked)?x.revoked:[]}}
+async function plSave(x){await ydPut(PL_PATH,JSON.stringify(x))}
+const newKey=()=>{const a=crypto.getRandomValues(new Uint8Array(24)),al="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";return[...a].map(n=>al[n%al.length]).join("")};
+async function clientLink(c,cl){
+ const box=document.getElementById("lnkBox");box.innerHTML=`<div class="blk frm"><div class="muted">Загрузка…</div></div>`;
+ let pl;try{pl=await plLoad()}catch(e){box.innerHTML=`<div class="err">Нет связи с Диском: ${esc(e.message)}</div>`;return}
+ const off=new Set(pl.revoked.map(String)),mine=l=>String(l.car)===String(c.id)&&!off.has(l.k);
+ const act=pl.links.filter(mine).concat((D.links||[]).filter(mine));
+ const draw=(k,note)=>{
+  box.innerHTML=k?`<div class="blk frm lnk"><div class="lk-t">Личная страница клиента</div>
+   <div class="lk-u" id="lkU">${esc(linkUrl(k))}</div>
+   <div class="lk-b"><button class="btn" id="lkS">Отправить клиенту</button></div>
+   <div class="lk-b2"><button class="btn sec" id="lkC">Копировать</button><button class="btn sec" id="lkQ">QR</button></div>
+   <div class="lk-b2"><button class="btn sec" id="lkN">Новая ссылка</button><button class="btn sec" id="lkR">Отозвать</button></div>
+   <div class="muted lk-h">Клиент видит свою машину, историю обслуживания и рекомендации${cl&&cl.sums?" и суммы":""}. Ссылка действует, пока вы её не отзовёте. «Новая ссылка» отключает прежнюю.</div><div class="err" id="lkE" style="color:var(--fg)">${esc(note||"")}</div></div>`
+  :`<div class="blk frm lnk"><div class="lk-t">Ссылки для клиента нет</div><div class="muted lk-h">Создайте личную ссылку: клиент откроет её без входа и увидит историю обслуживания своей машины.</div><button class="btn" id="lkM">Создать ссылку</button><div class="err" id="lkE">${esc(note||"")}</div></div>`;
+  const E=m=>{const e=document.getElementById("lkE");if(e)e.textContent=m};
+  const txt=()=>`${cl&&cl.name?cl.name+", в":"В"}от страница вашей машины ${c.brand||""} ${c.model||""}${c.plate?" ("+c.plate+")":""}: история обслуживания и рекомендации.\n${linkUrl(k)}`.replace(/\s+\n/,"\n");
+  const mk=async()=>{try{const x=await plLoad(),nk=newKey();
+    for(const l of act)if(!x.revoked.includes(l.k))x.revoked.push(l.k);
+    x.links=x.links.filter(l=>!x.revoked.includes(l.k));x.links.push({k:nk,car:c.id,t:Date.now()});await plSave(x);
+    act.length=0;act.push({k:nk,car:c.id});draw(nk,"Проверяю ссылку…");
+    try{const r=await fetch(FN_URL,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({a:"client",k:nk})}),j=await r.json();
+     E(j&&j.ok!==false&&!j.error?"✓ Ссылка работает":"Ссылка создана, но функция в Облаке её не приняла"+(j&&j.error?": "+j.error:"")+". Обновите облачную функцию до версии 1.5.0.")}catch(e){E("Ссылка создана; проверить сейчас не получилось (нет связи).")}
+   }catch(e){E("Не удалось создать: "+e.message)}};
+  if(!k){document.getElementById("lkM").onclick=mk;return}
+  document.getElementById("lkN").onclick=mk;
+  document.getElementById("lkS").onclick=async()=>{const t=txt();
+   if(navigator.share){try{await navigator.share({title:"Ваша машина",text:t.split("\n")[0],url:linkUrl(k)});return}catch(e){if(e&&e.name==="AbortError")return}}
+   const ph=String((cl&&cl.phone)||"").replace(/[^\d+]/g,""),u=encodeURIComponent(t);
+   box.querySelector(".lk-b").innerHTML=`<a class="btn" href="https://wa.me/${ph.replace(/^\+/,"")}?text=${u}">WhatsApp</a><a class="btn sec" href="https://t.me/share/url?url=${encodeURIComponent(linkUrl(k))}&text=${encodeURIComponent(t.split("\n")[0])}">Telegram</a><a class="btn sec" href="sms:${ph}?&body=${u}">СМС</a>`};
+  document.getElementById("lkC").onclick=async()=>{try{await navigator.clipboard.writeText(linkUrl(k));E("Ссылка скопирована")}catch(e){const r=document.createRange();r.selectNodeContents(document.getElementById("lkU"));const g=getSelection();g.removeAllRanges();g.addRange(r);E("Выделено - нажмите «Копировать»")}};
+  document.getElementById("lkQ").onclick=()=>{location.href="../my/qr.html#"+linkUrl(k)};
+  document.getElementById("lkR").onclick=async()=>{if(!confirm("Отозвать ссылку? Клиент больше не сможет по ней войти."))return;
+   try{const x=await plLoad();for(const l of act)if(!x.revoked.includes(l.k))x.revoked.push(l.k);x.links=x.links.filter(l=>!x.revoked.includes(l.k));await plSave(x);act.length=0;draw(null,"Ссылка отозвана")}catch(e){E("Не удалось отозвать: "+e.message)}};
+ };
+ draw(act.length?act[act.length-1].k:null);
 }
 // ---------- запись: работы и запчасти (0.33.41) ----------
 const nh=x=>String(Math.round(x*100)/100).replace(".",",");
@@ -664,8 +730,11 @@ window.addEventListener("online",()=>{flush();if(D)showSync()});window.addEventL
 // «＋»: что добавить - запись, работы или запчасти в запись
 function addMenu(){
  head("Добавить","");
- M.innerHTML=`<button class="btn" id="mA">＋ Новая запись</button><button class="btn sec" id="mW">＋ Работы в запись</button><button class="btn sec" id="mP">＋ Запчасти в запись</button>
-  <div class="bh">Справочник и склад</div><button class="btn sec" id="mCW">＋ Новая работа в справочник</button><button class="btn sec" id="mCP">＋ Приход запчасти на склад</button>`;
+ const I=d=>`<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+ const t=(id,ic,n,sub,c)=>`<button class="tile ${c||""}" id="${id}">${I(ic)}<b>${n}</b><span>${sub}</span></button>`;
+ M.innerHTML=`<div class="tiles">${t("mA",'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18M12 13v5M9.5 15.5h5"/>',"Новая запись","клиент, авто, время","big")}
+  ${t("mW",'<path d="m14.7 6.3 3 3-8.4 8.4H6.3v-3z"/><path d="m13 8 3 3"/>',"Работы","в запись")}${t("mP",'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',"Запчасти","в запись")}</div>
+  <div class="bh">Справочник и склад</div><div class="tiles">${t("mCW",'<path d="M4 5h16M4 12h16M4 19h10"/>',"Новая работа","в справочник")}${t("mCP",'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',"Приход","запчасти на склад")}</div>`;
  mA.onclick=add;mW.onclick=()=>pickAppt("work");mP.onclick=()=>pickAppt("part");mCW.onclick=catWork;mCP.onclick=()=>{itemQ="";catPart()};
 }
 const numv=v=>parseFloat(String(v||"").replace(/\s/g,"").replace(",","."));
