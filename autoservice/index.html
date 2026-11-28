@@ -139,6 +139,12 @@ body.home .top{padding-bottom:0}
 .tile.big{grid-column:1/-1;background:var(--tint);color:#fff;min-height:96px}
 .tile.big svg,.tile.big span{color:#fff;opacity:.92}
 .btn.danger{color:var(--bad)}
+.shov{position:fixed;inset:0;z-index:80;background:#0007;display:flex;align-items:flex-end;justify-content:center;animation:shf .15s}
+.shbx{width:100%;max-width:520px;background:var(--card);border-radius:18px 18px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom,0px) + 16px);animation:shu .2s}
+.shbx h3{margin:0 0 6px;font-size:19px}.shbx p{margin:0 0 16px;color:var(--mut);line-height:1.4}
+.shbx button{display:block;width:100%;padding:14px;margin-top:8px;border:0;border-radius:12px;font:inherit;font-weight:600;background:var(--gbg);color:var(--fg)}
+.shbx button.ok{background:var(--tint);color:#fff}.shbx button.bad{background:var(--bad);color:#fff}
+@keyframes shf{from{opacity:0}}@keyframes shu{from{transform:translateY(40px)}}
 .row .mini{flex:none;width:38px;height:38px;border:0;border-radius:10px;background:var(--ph);font-size:16px;cursor:pointer}
 .fab{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 74px);width:56px;height:56px;border-radius:18px;border:0;background:var(--tint);color:#fff;box-shadow:0 8px 22px rgba(37,99,235,.4);display:grid;place-items:center;cursor:pointer;z-index:6}
 .fab[hidden]{display:none}
@@ -418,6 +424,14 @@ const AVC=["#2563eb","#0d9488","#d97706","#7c3aed","#db2777","#059669","#dc2626"
 function avatar(n){n=String(n||"").trim();const w=n.split(/\s+/).filter(Boolean),i=((w[0]||"?")[0]+(w[1]?w[1][0]:"")).toUpperCase();let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))>>>0;return `<span class="av" style="background:${AVC[h%AVC.length]}">${esc(i)}</span>`}
 // ---------- 0.35.2: карточка клиента: машины клиента, добавить авто, удалить авто ----------
 const carGone=id=>pend.some(p=>p.type==="cardel"&&String(p.car_id)===String(id));
+// красивые окна вместо alert/confirm: askSheet -> true/false, infoSheet -> закрытие
+function askSheet(title,text,okLabel,danger,hideCancel){return new Promise(res=>{
+ const o=document.createElement("div");o.className="shov";
+ o.innerHTML=`<div class="shbx" role="dialog"><h3>${esc(title)}</h3><p>${esc(text||"")}</p><button class="${danger?"bad":"ok"}" data-y="1">${esc(okLabel||"ОК")}</button>${hideCancel?"":'<button data-y="0">Отмена</button>'}</div>`;
+ const done=v=>{o.remove();res(v)};
+ o.onclick=e=>{if(e.target===o)done(false);const y=e.target.dataset&&e.target.dataset.y;if(y!=null)done(y==="1")};
+ document.body.appendChild(o)})}
+const infoSheet=(t,x)=>askSheet(t,x,"Понятно",false,true);
 // свайп вправо по строке = удалить (порог 90px); горизонтальный жест не мешает прокрутке
 function swipeDel(rows,fn){rows.forEach(r=>{let x0,y0,dx=0,on=null;
  r.addEventListener("touchstart",e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY;dx=0;on=null;r.style.transition="none"},{passive:true});
@@ -428,9 +442,9 @@ function swipeDel(rows,fn){rows.forEach(r=>{let x0,y0,dx=0,on=null;
  r.addEventListener("touchend",end);r.addEventListener("touchcancel",()=>{r.style.transform="";r.style.background="";on=null})})}
 async function delCarFlow(c,after){
  const n=D.appts.filter(a=>String(a.car)===String(c.id)).length;
- if(n){alert("У авто "+carTitle(c)+" есть записи ("+n+"). С телефона такое авто не удаляется, чтобы не потерять историю. Удалите его на компьютере.");return}
- if(!confirm("Удалить авто "+carTitle(c)+"? Команда уйдёт на компьютер и выполнится там."))return;
- try{await send({type:"cardel",car_id:c.id});after()}catch(e){alert("Не отправилось: "+e.message)}}
+ if(n){await infoSheet("Авто нельзя удалить с телефона","У "+carTitle(c)+" есть записи ("+n+"). Чтобы не потерять историю, такое авто удаляется только на компьютере.");return}
+ if(!await askSheet("Удалить авто?",carTitle(c)+". Команда уйдёт на компьютер и выполнится там.","Удалить",true))return;
+ try{await send({type:"cardel",car_id:c.id});after()}catch(e){await infoSheet("Не отправилось",e.message)}}
 function clientCard(id,back){
  const cl=cliById(id);if(!cl){go("cli");return}
  drCtx="k"+id;back=back||(()=>go("cli"));
@@ -549,7 +563,7 @@ async function clientLink(c,cl){
    box.querySelector(".lk-b").innerHTML=`<a class="btn" href="https://wa.me/${ph.replace(/^\+/,"")}?text=${u}">WhatsApp</a><a class="btn sec" href="https://t.me/share/url?url=${encodeURIComponent(linkUrl(k))}&text=${encodeURIComponent(t.split("\n")[0])}">Telegram</a><a class="btn sec" href="sms:${ph}?&body=${u}">СМС</a>`};
   document.getElementById("lkC").onclick=async()=>{try{await navigator.clipboard.writeText(linkUrl(k));E("Ссылка скопирована")}catch(e){const r=document.createRange();r.selectNodeContents(document.getElementById("lkU"));const g=getSelection();g.removeAllRanges();g.addRange(r);E("Выделено - нажмите «Копировать»")}};
   document.getElementById("lkQ").onclick=()=>{location.href="../my/qr.html#"+linkUrl(k)};
-  document.getElementById("lkR").onclick=async()=>{if(!confirm("Отозвать ссылку? Клиент больше не сможет по ней войти."))return;
+  document.getElementById("lkR").onclick=async()=>{if(!await askSheet("Отозвать ссылку?","Клиент больше не сможет по ней войти.","Отозвать",true))return;
    try{const x=await plLoad();for(const l of act)if(!x.revoked.includes(l.k))x.revoked.push(l.k);x.links=x.links.filter(l=>!x.revoked.includes(l.k));await plSave(x);act.length=0;draw(null,"Ссылка отозвана")}catch(e){E("Не удалось отозвать: "+e.message)}};
  };
  draw(act.length?act[act.length-1].k:null);
