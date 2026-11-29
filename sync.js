@@ -183,8 +183,9 @@ async function friendsScreen() {
   let a; try { a = await frLoad(); } catch (e) { return toast('Не открылся список друзей: ' + e.message); }
   const fr = a.friends || [];
   const k = await ask(fr.length ? `Друзья (${fr.length}). Выберите, чтобы дать ссылку, отключить или удалить.` : 'Друзей пока нет. Добавьте - и отправьте ему личную ссылку.',
-    fr.map((f, i) => ({ k: i, t: (f.name || 'без имени') + (f.off ? ' - отключён' : f.k ? ' 🔗' : f.vk ? ' (ВК)' : '') }))
-      .concat([{ k: 'add', t: '+ Добавить друга', cls: 'pri' }, { k: null, t: 'Закрыть' }]));
+    fr.map((f, i) => ({ k: i, t: (f.name || 'без имени') + (f.off ? ' - отключён' : f.k ? ' 🔗' : f.vk ? ' (ВК)' : '') + (f.profile ? ' · ' + ((a.profiles || []).find(p => p.id === f.profile) || {}).name : '') }))
+      .concat([{ k: 'add', t: '+ Добавить друга', cls: 'pri' }, { k: 'prof', t: 'Профили доступа' }, { k: null, t: 'Закрыть' }]));
+  if (k === 'prof') return profilesScreen(friendsScreen);
   if (k === null) return;
   try {
     if (k === 'add') {
@@ -200,10 +201,11 @@ async function friendsScreen() {
 const frSame = (a, b) => (a.id && a.id === b.id) || (!a.id && !b.id && a.vk && String(a.vk) === String(b.vk));
 async function friendMenu(f) {
   const k = await ask(`${f.name || 'без имени'}${f.vk ? '\nВК: ' + f.vk : ''}\nСсылка: ${f.k ? 'есть' : 'нет'}${f.off ? '\nДоступ отключён' : ''}`,
-    [{ k: 'link', t: f.k ? 'Ссылка: отправить / QR' : 'Создать ссылку', cls: 'pri' }].concat(f.k ? [{ k: 'new', t: 'Новая ссылка (старая перестанет работать)' }, { k: 'rev', t: 'Отозвать ссылку' }] : [])
+    [{ k: 'link', t: f.k ? 'Ссылка: отправить / QR' : 'Создать ссылку', cls: 'pri' }, { k: 'prof', t: 'Профиль доступа' + (f.profile ? ' (задан)' : '') }].concat(f.k ? [{ k: 'new', t: 'Новая ссылка (старая перестанет работать)' }, { k: 'rev', t: 'Отозвать ссылку' }] : [])
       .concat([{ k: 'off', t: f.off ? 'Включить доступ' : 'Отключить доступ' }, { k: 'del', t: 'Удалить из списка', cls: 'danger' }, { k: null, t: 'Назад' }]));
   if (k === null) return friendsScreen();
   const upd = fn => frSave(l => { const x = l.find(y => frSame(y, f)); if (!x) throw new Error('друга уже нет в списке (удалён на ПК?)'); fn(x); Object.assign(f, x); });
+  if (k === 'prof') { await friendProfilePick(f); return friendMenu(f); }
   if (k === 'link' && f.k) return friendLink(f);
   if (k === 'link' || k === 'new') {
     if (k === 'new' && !await confirmBox('Выдать новую ссылку? Старая сразу перестанет работать на всех устройствах друга.', 'Новая ссылка')) return friendMenu(f);

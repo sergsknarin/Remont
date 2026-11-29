@@ -144,7 +144,7 @@ async function viewPhoto(w, idx, mut) {
     <div class="vimg"><img src="${await photoUrl(p.id)}" alt=""></div>
     ${p.cap ? `<div class="vcap">${esc(p.cap)}</div>` : ''}
     <div class="vbtns"><button data-a="prev">‹</button><button data-a="star">${p.star ? '⭐ Важное' : '☆ Отметить важным'}</button>
-    ${p.kind !== 'view' && !p.star ? '<button data-a="shrink">Сжать</button>' : ''}<button data-a="cap">Подпись</button><button data-a="del" class="danger">Удалить</button><button data-a="next">›</button></div>`;
+    ${p.kind !== 'view' && !p.star ? '<button data-a="shrink">Сжать</button>' : ''}<button data-a="cap">Подпись</button>${isOwner() ? '<button data-a="tag">🏷 Метка: ' + (TAG_SHORT[p.tag || 'photo'] || p.tag) + '</button>' : ''}<button data-a="del" class="danger">Удалить</button><button data-a="next">›</button></div>`;
   document.body.appendChild(m);
   const box = m.querySelector('.vimg'), im = box.querySelector('img');
   // двойное нажатие — реальный размер (можно водить пальцем), ещё раз — по экрану
@@ -162,6 +162,7 @@ async function viewPhoto(w, idx, mut) {
     if (a === 'close') return close();
     if (a === 'prev' || a === 'next') { const j = (idx + (a === 'next' ? 1 : -1) + list.length) % list.length; close(); return viewPhoto(w, j, mut); }
     if (a === 'star') { close(); await mut(o => { o.photos.find(x => x.id === p.id).star = !p.star; }); return; }
+    if (a === 'tag') { const t = await pickTag('Метка фото. Электрику, например, дают «Схема» и «Фото».', p.tag, 'photo'); if (t === null) return; close(); await mut(o => { const x = o.photos.find(y => y.id === p.id); if (t) x.tag = t; else delete x.tag; }); return; }
     if (a === 'cap') { const r = await formBox('Подпись к фото', [{ k: 'cap', label: 'Подпись' }], p); if (r) { close(); await mut(o => { o.photos.find(x => x.id === p.id).cap = r.cap; }); } return; }
     if (a === 'shrink') {
       if (!await confirmBox(`Сжать до «Общий вид» (1280 px)? Сейчас ${fmtMB(p.size)}. Мелкие детали станут хуже видны.`, 'Сжать')) return;

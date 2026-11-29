@@ -1,6 +1,6 @@
 /* Справочник ремонта — шаг 4: фото (качество, подсказка, ⭐, память) */
 'use strict';
-const APP_VERSION = '0.36.2';
+const APP_VERSION = '0.37.0';
 // Настройки программы — config.js (JetService: своё имя, своё хранилище, только Jetour). Нет файла — общий справочник.
 const APP = Object.assign({ name: 'Справочник ремонта', db: 'repairRef', ls: 'rr_', only: '' }, window.APP_CFG || {});
 
@@ -395,13 +395,14 @@ function renderWork(v, w, c) {
   const pr = progOf(w, c), steps = w.steps || [], params = w.params || [], ed = state.edit;
   const all = steps.flatMap(s => [s, ...(s.sub || [])]), done = all.filter(s => pr.done.includes(s.id)).length;
   const stepHtml = (s, sub, parent) => `<div class="step${sub ? ' sub' : ''}${pr.done.includes(s.id) ? ' done' : ''}">
-    <label><input type="checkbox" data-chk="${s.id}" ${pr.done.includes(s.id) ? 'checked' : ''}><span>${esc(s.text)}</span></label>
+    <label><input type="checkbox" data-chk="${s.id}" ${pr.done.includes(s.id) ? 'checked' : ''}><span>${esc(s.text)}${tagMark(s)}</span></label>
     ${s.photo ? `<button class="sth" data-sph="${s.photo}" aria-label="Фото к пункту"><img data-src="${s.photo}" alt=""></button>` : ''}
-    ${ed ? `${sub ? '' : `<button class="mini" data-addsub="${s.id}" aria-label="Подпункт">+</button>`}<button class="mini" data-es="${s.id}" data-p="${parent || ''}" aria-label="Изменить">✎</button><button class="mini del" data-ds="${s.id}" data-p="${parent || ''}" aria-label="Удалить">✕</button>` : ''}</div>`;
+    ${ed ? `${sub ? '' : `<button class="mini" data-addsub="${s.id}" aria-label="Подпункт">+</button>`}${isOwner() ? `<button class="mini" data-tg="${s.id}" data-p="${parent || ''}" aria-label="Метка">🏷</button>` : ''}<button class="mini" data-es="${s.id}" data-p="${parent || ''}" aria-label="Изменить">✎</button><button class="mini del" data-ds="${s.id}" data-p="${parent || ''}" aria-label="Удалить">✕</button>` : ''}</div>`;
   v.innerHTML = `<div class="card"><h1>${esc(w.name)}</h1>
     <div class="meta">${esc(c.brand.name)}${c.model ? ' ' + esc(c.model.name) : ''}${w.engine && c.model ? ' · ⚙ ' + esc(((c.model.engines || []).find(e => e.id === w.engine) || {}).name || '') : ''} · ${esc(w.group)}</div>
     <button class="normbar" id="wNorm" aria-label="Изменить норму и цену"><span><b>${w.hours != null ? esc(String(w.hours).replace('.', ',')) : '—'}</b> н/ч</span><span><b>${esc(priceText(w) || 'цена не задана')}</b></span><i>✎</i></button>
     ${w.note ? `<div class="note">${esc(w.note)}</div>` : ''}
+    ${isOwner() ? `<button class="mini" id="wTag">🏷 Метка: ${esc(TAG_SHORT[w.tag || 'text'])}</button>` : ''}
     ${isOwner() && privRec(w.id) ? `<button class="mini" id="wPriv">${privRec(w.id).private ? '🔒 Скрыто от друзей - показать' : '👁 Видно друзьям - скрыть'}</button>` : ''}
     <div class="sec"><h2>Инструкция</h2>${ed ? '<button class="mini" id="eInstr" aria-label="Изменить инструкцию">✎</button>' : ''}</div>
     <div class="instr">${w.instr ? esc(w.instr).replace(/\n/g, '<br>') : '<span class="muted">Нет. Нажмите «Править», чтобы добавить: куда войти, что сделать.</span>'}</div>
@@ -435,7 +436,9 @@ function renderWork(v, w, c) {
   bindPhotos(v, w, c, mut);
   if (typeof bindVideos === 'function') bindVideos(v, w, mut);
   bindWorkCodes(v, w, c, mut);
-  { const pb = v.querySelector('#wPriv'); if (pb) pb.onclick = () => togglePrivate(w.id); }   // 0.23.0
+  { const pb = v.querySelector('#wPriv'); if (pb) pb.onclick = () => togglePrivate(w.id); }
+  { const tb = v.querySelector('#wTag'); if (tb) tb.onclick = async () => { const t = await pickTag('Метка работы «' + w.name + '». Профили друзей решают, какие метки им видны.', w.tag, 'text'); if (t === null) return; const o = await editable(w, c); if (!o) return; o.tag = t; await save(); render(); toast('Метка: ' + TAG_SHORT[t || 'text']); }; }
+  v.querySelectorAll('[data-tg]').forEach(b => b.onclick = async () => { const s = stepIn(w, 0, b.dataset.p).find(x => x.id === b.dataset.tg); const t = await pickTag('Метка пункта. Пока не задана, пункт берёт метку работы.', s.tag, w.tag || 'text'); if (t === null) return; mut(o => { const x = stepIn(o, 0, b.dataset.p).find(y => y.id === b.dataset.tg); if (t) x.tag = t; else delete x.tag; }); });   // 0.23.0
   v.querySelectorAll('[data-sph]').forEach(b => b.onclick = () => viewPhoto(w, (w.photos || []).findIndex(p => p.id === b.dataset.sph), mut));
   if (!ed) return;
   $('#eInstr').onclick = async () => { const r = await formBox('Инструкция', [{ k: 'instr', label: 'Куда войти, что сделать, на что смотреть', type: 'area' }], w); if (r) mut(o => o.instr = r.instr); };
