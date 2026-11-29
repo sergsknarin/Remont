@@ -217,3 +217,9 @@ h2{font-size:12.5px;font-weight:650}
 .normbar span:nth-child(2){flex:1}
 .normbar i{font-style:normal;color:var(--acc);font-size:18px}
 .row2 input{min-width:0}
+
+/* 0.37.0: метки и профили доступа */
+.tagm{font-size:12px;color:var(--acc);background:var(--accbg);border-radius:8px;padding:1px 6px;margin-left:6px;white-space:nowrap}
+.chkl{max-height:50vh;overflow:auto;margin:8px 0}
+.chk{display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid var(--sep,#e5e7eb);font-size:16px}
+.chk input{width:22px;height:22px;flex:none}
