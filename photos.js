@@ -157,6 +157,15 @@ async function viewPhoto(w, idx, mut) {
     im.style.width = (zoom * 100) + '%'; box.classList.toggle('zoomed', zoom > 1);
   }, { passive: false });
   const close = () => m.remove();
+  // свайп одним пальцем: влево - следующее фото, вправо - предыдущее (только без увеличения)
+  let sx = 0, sy = 0, one = false;
+  box.addEventListener('touchstart', e => { one = e.touches.length === 1; if (one) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } else one = false; }, { passive: true });
+  box.addEventListener('touchend', e => {
+    if (!one || zoom > 1 || box.classList.contains('full') || list.length < 2) return; one = false;
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const j = (idx + (dx < 0 ? 1 : -1) + list.length) % list.length; close(); viewPhoto(w, j, mut);
+  });
   m.onclick = async e => {
     const a = e.target.dataset.a; if (!a) return;
     if (a === 'close') return close();
