@@ -1,6 +1,6 @@
 /* Справочник ремонта — шаг 4: фото (качество, подсказка, ⭐, память) */
 'use strict';
-const APP_VERSION = '0.40.0';
+const APP_VERSION = '0.41.0';
 // Настройки программы — config.js (JetService: своё имя, своё хранилище, только Jetour). Нет файла — общий справочник.
 const APP = Object.assign({ name: 'Справочник ремонта', db: 'repairRef', ls: 'rr_', only: '' }, window.APP_CFG || {});
 
@@ -104,13 +104,25 @@ function formBox(title, fields, val = {}) {
       return `<label for="${id}">${esc(f.label)}</label>${inp}${dl}`;
     }).join('') + '<div class="btns"><button type="submit" class="pri">Сохранить</button><button type="button" data-c="1">Отмена</button></div></form>');
     const fm = m.querySelector('form');
+    // черновик (0.41.0): набранное сохраняется и возвращается после обновления/сбоя
+    const dk = 'fd_' + title + '|' + (fields[0] ? fields[0].k : '') + '|' + (val[fields[0] && fields[0].k] ?? '');
+    const dGet = () => fields.reduce((o, f) => (o[f.k] = fm.querySelector('#f_' + f.k).value, o), {});
+    const dr = LS.get(dk, null);
+    if (dr) {
+      let n = 0; fields.forEach(f => { const el = fm.querySelector('#f_' + f.k); if (dr[f.k] != null && dr[f.k] !== el.value) { el.value = dr[f.k]; n++; } });
+      if (n) { const nt = document.createElement('div'); nt.className = 'fdnote'; nt.innerHTML = 'Восстановлен несохранённый черновик · <a href="#">сбросить</a>';
+        nt.querySelector('a').onclick = e => { e.preventDefault(); fields.forEach(f => fm.querySelector('#f_' + f.k).value = val[f.k] ?? ''); LS.del ? LS.del(dk) : LS.set(dk, null); nt.remove(); };
+        fm.insertBefore(nt, fm.firstChild); }
+    }
+    fm.addEventListener('input', () => LS.set(dk, dGet()));
+    const dClear = () => LS.set(dk, null);
     setTimeout(() => { const first = fm.querySelector('input,textarea'); first && first.focus(); }, 50);
-    m.querySelector('[data-c]').onclick = () => { m.remove(); res(null); };
+    m.querySelector('[data-c]').onclick = () => { dClear(); m.remove(); res(null); };
     fm.onsubmit = e => {
       e.preventDefault();
       const out = {}; fields.forEach(f => out[f.k] = fm.querySelector('#f_' + f.k).value.trim());
       if (fields[0] && fields[0].req !== false && !out[fields[0].k]) { fm.querySelector('#f_' + fields[0].k).focus(); return; }
-      m.remove(); res(out);
+      dClear(); m.remove(); res(out);
     };
   });
 }
