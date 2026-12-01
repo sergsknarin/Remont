@@ -116,4 +116,5 @@ document.getElementById("syncBtn").onclick=load;
 window.addEventListener("hashchange",()=>{const k=(new URLSearchParams(location.hash.slice(1))).get("k");if(k&&k!==K){K=k;vkLS.set("myk",K);C=null;load()}});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("../sw.js").catch(()=>{});
 draw();load();
-</script></body></html>
+</script>
+<script src="chat.js"></script></body></html>

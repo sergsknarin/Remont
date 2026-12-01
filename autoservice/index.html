@@ -522,7 +522,7 @@ function car(id,back){
  h+=`<div class="bh">История</div>`;
  if(!vis.length)h+=`<p class="empty">Визитов ещё не было</p>`;
  else{h+=`<div class="blk">`;for(const v of vis){const det=[v.works,v.parts].filter(Boolean).join(" · ");h+=`<div class="row tap" data-id="${v.id}"><div class="m"><div>${esc(v.reason||"Визит")}</div>${det?`<div class="det">${esc(det)}</div>`:""}</div><span class="r">${dmy(v.start)}<br>${v.km?v.km.toLocaleString("ru")+" км<br>":""}${Math.round(+v.sum||0).toLocaleString("ru")} ₽</span></div>`}h+=`</div>`}
- h+=`<button class="btn" id="cAppt">＋ Записать на сервис</button><button class="btn sec" id="cLnk">🔗 Ссылка для клиента</button><div id="lnkBox"></div><button class="btn sec" id="cRec">Добавить рекомендацию</button><button class="btn sec" id="cRef">📖 Справочник ремонта</button><div id="recBox"></div>${c.client?`<button class="btn sec" id="cMore">＋ Ещё авто этому клиенту</button>`:""}<button class="btn sec danger" id="cDel">Удалить авто</button>`;
+ h+=`<button class="btn" id="cAppt">＋ Записать на сервис</button><button class="btn sec" id="cLnk">🔗 Ссылка для клиента</button><button class="btn sec" id="cChat">💬 Чат с клиентом</button><div id="lnkBox"></div><button class="btn sec" id="cRec">Добавить рекомендацию</button><button class="btn sec" id="cRef">📖 Справочник ремонта</button><div id="recBox"></div>${c.client?`<button class="btn sec" id="cMore">＋ Ещё авто этому клиенту</button>`:""}<button class="btn sec danger" id="cDel">Удалить авто</button>`;
  {const pc=pend.filter(p=>p.type==="carphoto"&&String(p.car_id)===String(c.id)).length,ap=D.appts.filter(a=>String(a.car)===String(c.id)).reduce((s,a)=>s+(a.nfiles||0),0);   // 0.27.0
   h+=`<div class="bh">Фото авто: в записях на ПК ${ap}${pc?", в базу знаний с телефона "+pc:""}</div><input type="file" id="cPf" accept="image/*" multiple hidden><button class="btn sec" id="cPb">📷 Фото авто</button><div id="cPc"></div><div class="err" id="cPs" style="color:var(--fg)"></div>`}
  M.innerHTML=h;
@@ -531,6 +531,8 @@ function car(id,back){
  cAppt.onclick=()=>{sel={car_id:c.id,client_id:c.client,title:carTitle(c)+(cl.name?" · "+cl.name:"")};go("add")};
  if(window.cMore)cMore.onclick=()=>newCar(c,cl,back);
  cLnk.onclick=()=>clientLink(c,cl);
+ cChat.onclick=async()=>{if(!(vkS()||{}).s)return infoSheet("Нужен вход через ВК","Чат работает через функцию. Войдите через ВК на этом телефоне (экран входа), потом повторите.");
+  cChat.disabled=true;try{const j=await fnS({a:"chat_client",car:c.id});location.href="../?chat="+encodeURIComponent(j.tid)}catch(e){cChat.disabled=false;infoSheet("Чат не открылся",e.message)}};
  if(window.cDel)cDel.onclick=()=>delCarFlow(c,()=>c.client&&cliById(c.client)?clientCard(c.client):go("cli"));
  cRef.onclick=()=>{location.href="../?brand="+encodeURIComponent(c.brand||"")+"&model="+encodeURIComponent(c.model||"")};   // связь со справочником (тот же сайт)
  cRec.onclick=()=>{recBox.innerHTML=`<div class="blk frm"><label for="rt">Что рекомендуете</label><textarea id="rt" placeholder="Колодки передние 30%, менять через 5 т.км"></textarea></div><button class="btn" id="rs">Сохранить рекомендацию</button><div class="err" id="re"></div>`;rt.focus();

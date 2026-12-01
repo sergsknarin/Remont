@@ -289,4 +289,5 @@ async function chPushToggle() {
 document.addEventListener('DOMContentLoaded', () => setTimeout(chBg, 1500));
 if (document.readyState !== 'loading') setTimeout(chBg, 1500);
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.chat) chatOpen(); });
-if (/[?&]chat=1/.test(location.search)) setTimeout(() => chatOpen(), 1200);
+{ const m = location.search.match(/[?&]chat=([^&]+)/);   // ?chat=1 - список, ?chat=<id беседы> - сразу беседа (ссылка из карточки авто в Автосервисе)
+  if (m) setTimeout(async () => { const id = decodeURIComponent(m[1]); if (id === '1' || !chHas()) return chatOpen(); try { await chRefresh(); } catch (e) { } chThread(id); }, 1200); }
