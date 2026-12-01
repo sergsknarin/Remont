@@ -28,6 +28,17 @@
   #mcf label,#mcf>button{border:0;background:none;font-size:22px;padding:8px;cursor:pointer;color:var(--fg)}
   #mcf textarea{flex:1;border:1px solid var(--sep);border-radius:18px;padding:10px 14px;font:16px inherit;font-family:inherit;resize:none;max-height:140px;background:var(--ph);color:var(--fg)}
   #mcf .go{width:44px;height:44px;border-radius:50%;background:var(--tint);color:#fff;font-size:18px;padding:0;flex:none}
+  .chrec .dot{width:12px;height:12px;border-radius:50%;background:#ef4444;flex:none}
+  .recing{position:relative}.recing>*:not(.chrec):not(#chS):not(#mcS){visibility:hidden}
+  .recing #chS,.recing #mcS{position:relative;z-index:3;background:#ef4444!important;color:#fff;transform:scale(1.35);touch-action:none}
+  #chS,#mcS{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  .recing .chrec{position:absolute;left:0;top:0;bottom:0;right:64px;z-index:2;padding:0 12px;border-radius:12px;background:var(--card,#fff)}
+  .recing .chrec .rh{flex:1;font-style:normal;font-size:12px;opacity:.7;white-space:nowrap;overflow:hidden;transform:translateX(var(--dx,0px));text-align:right}
+  .recing .chrec b{flex:0}.recing .chrec .rc,.recing .chrec .rs{display:none}
+  .recing .chrec.lk{right:0}.recing .chrec.lk .rh{display:none}.recing .chrec.lk b{flex:1}.recing .chrec.lk .rc,.recing .chrec.lk .rs{display:inline-block}
+  .recing:has(.chrec.lk) #chS,.recing:has(.chrec.lk) #mcS{visibility:hidden}
+  .chrec .dot{animation:recb 1s infinite}@keyframes recb{50%{opacity:.25}}
+  
   #mcrec{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--card)}#mcrec b{flex:1}#mcrec button{border:0;border-radius:12px;padding:10px 14px;font:600 15px inherit;font-family:inherit;background:var(--sep);color:var(--fg)}#mcrec .ok{background:var(--tint);color:#fff}
   #mcToast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#000c;color:#fff;padding:10px 16px;border-radius:10px;z-index:90;opacity:0;transition:opacity .2s;max-width:86%;text-align:center}
   .mfull{position:fixed;inset:0;z-index:95;background:#000d;display:flex;align-items:center;justify-content:center}.mfull img{max-width:100%;max-height:100%}`;
@@ -87,13 +98,27 @@
   function draw() { const a = document.getElementById('mcatt'); if (!a) return; a.innerHTML = X.pend.map((f, i) => '<span>' + esc2(f.name) + ' · ' + sz(f.size) + ' <button type="button" data-x="' + i + '">✕</button></span>').join(''); a.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { X.pend.splice(+b.dataset.x, 1); draw(); }); mic(); }
   const canRec = !!(navigator.mediaDevices && window.MediaRecorder);
   function mic() { const T = document.getElementById('mcT'), S = document.getElementById('mcS'); if (!T) return; const empty = !T.value.trim() && !X.pend.length && canRec; S.textContent = empty ? '🎤' : '➤'; S.dataset.mic = empty ? '1' : ''; }
-  async function record() {
-    let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { return toast2('Нет доступа к микрофону - разрешите его в настройках браузера'); }
-    const mt = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '', rec = new MediaRecorder(st, mt ? { mimeType: mt } : {}), ch = [], t0 = Date.now(); rec.ondataavailable = e => e.data.size && ch.push(e.data); rec.start();
-    const bar = document.createElement('div'); bar.id = 'mcrec'; bar.innerHTML = '<span style="color:#ef4444">●</span><b>0:00</b><button type="button" id="mcrc">Отмена</button><button type="button" class="ok" id="mcrs">Отправить</button>';
-    const F = document.getElementById('mcf'); F.after(bar); F.hidden = true; const iv = setInterval(() => { const s = (Date.now() - t0) / 1000; bar.querySelector('b').textContent = Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); if (s > 600) bar.querySelector('#mcrs').click(); }, 300);
-    const end = go => { clearInterval(iv); const dur = (Date.now() - t0) / 1000; rec.onstop = () => { st.getTracks().forEach(t => t.stop()); bar.remove(); F.hidden = false; if (go && dur > 0.7) { const b = new Blob(ch, { type: rec.mimeType || mt || 'audio/webm' }), f = new File([b], 'голосовое.' + (/mp4/.test(b.type) ? 'm4a' : 'webm'), { type: b.type.split(';')[0] }); f._dur = Math.round(dur); send({ files: [f] }); } }; rec.stop(); };
-    bar.querySelector('#mcrc').onclick = () => end(false); bar.querySelector('#mcrs').onclick = () => end(true);
+  async function record(e) {
+    const F = document.getElementById('mcf'), S = document.getElementById('mcS'); if (F.classList.contains('recing')) return;
+    const x0 = e.clientX, y0 = e.clientY, tp = Date.now(); let up = false, locked = false, done = false, bar, st, rec;
+    const finish = () => { };
+    const rel = () => { up = true; if (rec) release(); };
+    const mv = ev => { if (!bar || locked || done) return; const dx = ev.clientX - x0, dy = y0 - ev.clientY; bar.style.setProperty('--dx', Math.min(0, dx) + 'px'); if (dx < -90) end(false); else if (dy > 70) lock(); };
+    document.addEventListener('pointermove', mv); document.addEventListener('pointerup', rel); document.addEventListener('pointercancel', rel);
+    const off = () => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', rel); document.removeEventListener('pointercancel', rel); };
+    try { st = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (er) { off(); return toast2('Нет доступа к микрофону. Разрешите его в настройках браузера.'); }
+    const mt = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '', chunks = [], t0 = Date.now();
+    rec = new MediaRecorder(st, mt ? { mimeType: mt } : {}); rec.ondataavailable = ev => ev.data.size && chunks.push(ev.data); rec.start();
+    if (navigator.vibrate) try { navigator.vibrate(15); } catch (er) { }
+    bar = document.createElement('div'); bar.className = 'chrec'; bar.id = 'mcrec';
+    bar.innerHTML = '<span class="dot"></span><b>0:00</b><i class="rh">‹ отмена · ↑ закрепить</i><button type="button" class="rc">Отмена</button><button type="button" class="pri rs">Отправить</button>';
+    F.classList.add('recing'); F.appendChild(bar);
+    const tm = setInterval(() => { const s = (Date.now() - t0) / 1000; bar.querySelector('b').textContent = Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); if (s > 600) end(true); }, 300);
+    function lock() { if (locked) return; locked = true; bar.classList.add('lk'); }
+    function release() { if (done || locked) return; if (Date.now() - tp < 450) lock(); else end(true); }
+    function end(go) { if (done) return; done = true; clearInterval(tm); off(); const dur = (Date.now() - t0) / 1000; rec.onstop = () => { st.getTracks().forEach(t => t.stop()); bar.remove(); F.classList.remove('recing'); if (go && dur > 0.7) { const b = new Blob(chunks, { type: rec.mimeType || mt || 'audio/webm' }), f = new File([b], 'голосовое.' + (/mp4/.test(b.type) ? 'm4a' : 'webm'), { type: b.type.split(';')[0] }); f._dur = Math.round(dur); send({ files: [f] }); } }; rec.stop(); }
+    bar.querySelector('.rc').onclick = () => end(false); bar.querySelector('.rs').onclick = () => end(true);
+    if (up) release();
   }
   async function pushToggle() {
     if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) return toast2('В этом браузере уведомления недоступны. Откройте ссылку в Chrome или Яндекс.Браузере.');
@@ -116,7 +141,8 @@
     T.oninput = () => { ls.set('rr_mcd', T.value); T.style.height = 'auto'; T.style.height = Math.min(T.scrollHeight, 140) + 'px'; mic(); };
     const addF = fs => { for (const f of fs) { if (f.size > 25 * 1048576) toast2(f.name + ': больше 25 МБ'); else X.pend.push(f); } draw(); };
     v.querySelector('#mcfile').onchange = e => { addF(e.target.files); e.target.value = ''; }; v.querySelector('#mccam').onchange = e => { addF(e.target.files); e.target.value = ''; };
-    v.querySelector('#mcf').onsubmit = e => { e.preventDefault(); if (v.querySelector('#mcS').dataset.mic) return record(); send(); };
+    v.querySelector('#mcf').onsubmit = e => { e.preventDefault(); if (v.querySelector('#mcS').dataset.mic) return; send(); };
+    { const S = v.querySelector('#mcS'); S.onpointerdown = e => { if (S.dataset.mic) { e.preventDefault(); record(e); } }; S.oncontextmenu = e => e.preventDefault(); }
     mic();
     try { if (!X.tid) await refresh(); await load(true); X.t = setInterval(() => { if (!document.hidden) load().catch(() => { }); }, 4000); }
     catch (e) { v.querySelector('#mcm').innerHTML = '<p style="text-align:center;color:var(--bad)">' + esc2(e.message) + '</p>'; }

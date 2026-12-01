@@ -62,6 +62,7 @@ async function chThread(tid) {
   const T = v.querySelector('#chT'); T.value = chDraft.get(tid); T.addEventListener('input', () => { chDraft.set(tid, T.value); T.style.height = 'auto'; T.style.height = Math.min(T.scrollHeight, 140) + 'px'; chMic(); });
   const S = v.querySelector('#chS');
   // кнопка справа: пока пусто - микрофон (голосовое), иначе «отправить»
+  S.onpointerdown = e => { if (S.dataset.mic) { e.preventDefault(); chRecord(e); } }; S.oncontextmenu = e => e.preventDefault();
   window.chMic = () => { const empty = !T.value.trim() && !CH.pend.length && !CH.card && !!(navigator.mediaDevices && window.MediaRecorder); S.textContent = empty ? '🎤' : '➤'; S.dataset.mic = empty ? '1' : ''; };
   CH.pend = []; CH.orig = false;
   const A = v.querySelector('#chAtt'); window.chDrawAtt = () => {
@@ -74,7 +75,7 @@ async function chThread(tid) {
   v.querySelector('#chSr').onclick = () => { const b = v.querySelector('#chSrB'); b.hidden = !b.hidden; if (!b.hidden) v.querySelector('#chSrI').focus(); else { v.querySelector('#chSrI').value = ''; chFilter(''); } };
   v.querySelector('#chSrI').oninput = e => chFilter(e.target.value);
   v.querySelector('#chOld').onclick = () => chOlder();
-  v.querySelector('#chF').onsubmit = e => { e.preventDefault(); if (S.dataset.mic) return chRecord(); chSend(); };
+  v.querySelector('#chF').onsubmit = e => { e.preventDefault(); if (S.dataset.mic) return; chSend(); };
   chMic(); chRepDraw();
   await chLoad(tid, true); CH.pollT = setInterval(() => { if (!document.hidden) chLoad(tid).catch(() => { }); }, 4000); chFlush();
 }
@@ -235,15 +236,27 @@ async function chShrinkVideo(f, onp, say) {
 }
 
 // голосовые
-async function chRecord() {
-  let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { return toast('Нет доступа к микрофону. Разрешите его в настройках браузера.'); }
-  const mt = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '', rec = new MediaRecorder(st, mt ? { mimeType: mt } : {}), chunks = [], t0 = Date.now();
-  rec.ondataavailable = e => e.data.size && chunks.push(e.data); rec.start();
-  const bar = document.createElement('div'); bar.className = 'chrec'; bar.innerHTML = '<span class="dot"></span><b id="chRt">0:00</b><button type="button" id="chRc">Отмена</button><button type="button" class="pri" id="chRs">Отправить</button>';
-  document.getElementById('chF').after(bar); document.getElementById('chF').hidden = true;
-  const tm = setInterval(() => { const s = (Date.now() - t0) / 1000; bar.querySelector('#chRt').textContent = chDur(s); if (s > 600) bar.querySelector('#chRs').click(); }, 300);
-  const end = send => { clearInterval(tm); const dur = (Date.now() - t0) / 1000; rec.onstop = () => { st.getTracks().forEach(t => t.stop()); bar.remove(); document.getElementById('chF').hidden = false; if (send && dur > 0.7) { const b = new Blob(chunks, { type: rec.mimeType || mt || 'audio/webm' }), ext = /mp4/.test(b.type) ? 'm4a' : 'webm', f = new File([b], 'голосовое.' + ext, { type: b.type.split(';')[0] }); f._dur = dur; chSend({ text: '', files: [f] }); } }; rec.stop(); };
-  bar.querySelector('#chRc').onclick = () => end(false); bar.querySelector('#chRs').onclick = () => end(true);
+async function chRecord(e) {
+  const F = document.getElementById('chF'), S = document.getElementById('chS'); if (F.classList.contains('recing')) return;
+  const x0 = e.clientX, y0 = e.clientY, tp = Date.now(); let up = false, locked = false, done = false, bar, st, rec;
+  const finish = () => { };
+  const rel = () => { up = true; if (rec) release(); };
+  const mv = ev => { if (!bar || locked || done) return; const dx = ev.clientX - x0, dy = y0 - ev.clientY; bar.style.setProperty('--dx', Math.min(0, dx) + 'px'); if (dx < -90) end(false); else if (dy > 70) lock(); };
+  document.addEventListener('pointermove', mv); document.addEventListener('pointerup', rel); document.addEventListener('pointercancel', rel);
+  const off = () => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', rel); document.removeEventListener('pointercancel', rel); };
+  try { st = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (er) { off(); return toast('Нет доступа к микрофону. Разрешите его в настройках браузера.'); }
+  const mt = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '', chunks = [], t0 = Date.now();
+  rec = new MediaRecorder(st, mt ? { mimeType: mt } : {}); rec.ondataavailable = ev => ev.data.size && chunks.push(ev.data); rec.start();
+  if (navigator.vibrate) try { navigator.vibrate(15); } catch (er) { }
+  bar = document.createElement('div'); bar.className = 'chrec'; bar.id = 'chRec';
+  bar.innerHTML = '<span class="dot"></span><b>0:00</b><i class="rh">‹ отмена · ↑ закрепить</i><button type="button" class="rc">Отмена</button><button type="button" class="pri rs">Отправить</button>';
+  F.classList.add('recing'); F.appendChild(bar);
+  const tm = setInterval(() => { const s = (Date.now() - t0) / 1000; bar.querySelector('b').textContent = Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); if (s > 600) end(true); }, 300);
+  function lock() { if (locked) return; locked = true; bar.classList.add('lk'); }
+  function release() { if (done || locked) return; if (Date.now() - tp < 450) lock(); else end(true); }
+  function end(go) { if (done) return; done = true; clearInterval(tm); off(); const dur = (Date.now() - t0) / 1000; rec.onstop = () => { st.getTracks().forEach(t => t.stop()); bar.remove(); F.classList.remove('recing'); if (go && dur > 0.7) { const b = new Blob(chunks, { type: rec.mimeType || mt || 'audio/webm' }), f = new File([b], 'голосовое.' + (/mp4/.test(b.type) ? 'm4a' : 'webm'), { type: b.type.split(';')[0] }); f._dur = dur; chSend({ text: '', files: [f] }); } }; rec.stop(); }
+  bar.querySelector('.rc').onclick = () => end(false); bar.querySelector('.rs').onclick = () => end(true);
+  if (up) release();
 }
 
 // карточка работы из Справочника

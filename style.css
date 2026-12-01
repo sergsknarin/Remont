@@ -269,3 +269,12 @@ h2{font-size:12.5px;font-weight:650}
 .bdg.mut{background:#9ca3af}.chbub.wait{opacity:.6}.chp.q{background:none;padding-left:0;cursor:pointer}
 
 .fdnote{font-size:12px;color:#b26a00;background:#fff4e0;border-radius:8px;padding:6px 10px;margin-bottom:8px}.fdnote a{color:inherit;text-decoration:underline}
+.recing{position:relative}.recing>*:not(.chrec):not(#chS):not(#mcS){visibility:hidden}
+.recing #chS,.recing #mcS{position:relative;z-index:3;background:#ef4444!important;color:#fff;transform:scale(1.35);touch-action:none}
+#chS,#mcS{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.recing .chrec{position:absolute;left:0;top:0;bottom:0;right:64px;z-index:2;padding:0 12px;border-radius:12px;background:var(--card,#fff)}
+.recing .chrec .rh{flex:1;font-style:normal;font-size:12px;opacity:.7;white-space:nowrap;overflow:hidden;transform:translateX(var(--dx,0px));text-align:right}
+.recing .chrec b{flex:0}.recing .chrec .rc,.recing .chrec .rs{display:none}
+.recing .chrec.lk{right:0}.recing .chrec.lk .rh{display:none}.recing .chrec.lk b{flex:1}.recing .chrec.lk .rc,.recing .chrec.lk .rs{display:inline-block}
+.recing:has(.chrec.lk) #chS,.recing:has(.chrec.lk) #mcS{visibility:hidden}
+.chrec .dot{animation:recb 1s infinite}@keyframes recb{50%{opacity:.25}}
