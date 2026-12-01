@@ -57,10 +57,16 @@ async function chThread(tid) {
   v.querySelector('#chF').onsubmit = async e => {
     e.preventDefault(); const text = T.value.trim(); if (!text && !pend.length) return;
     const S = v.querySelector('#chS'); S.disabled = true; const files = pend.slice();
+    // пузырь «отправляется»: по каждому файлу своя полоса и проценты
+    const box = document.getElementById('chMsgs'), pb = document.createElement('div'); pb.className = 'chbub me pnd';
+    pb.innerHTML = files.map((f, i) => `<div class="chup"><span>${chEsc(f.name)} · ${chSize(f.size)}</span><div class="chbar"><i data-b="${i}"></i></div><small data-p="${i}">ожидает…</small></div>`).join('') + (text ? `<div class="cht2">${chEsc(text).replace(/\n/g, '<br>')}</div>` : '') + '<small class="chtm" data-st>Отправляется…</small>';
+    box.appendChild(pb); box.scrollTop = box.scrollHeight;
+    const setP = (i, fr, label) => { const b = pb.querySelector(`[data-b="${i}"]`), l = pb.querySelector(`[data-p="${i}"]`); if (b) b.style.width = Math.round(fr * 100) + '%'; if (l) l.textContent = label || Math.round(fr * 100) + '%'; };
     try {
-      const att = []; for (const f of files) { toast('Отправляю ' + f.name + '…'); att.push(await chUpload(tid, f)); }
-      const r = await fnS({ a: 'chat_send', tid, text, att }); T.value = ''; T.style.height = ''; chDraft.set(tid, ''); pend = []; drawAtt(); chAdd([r.msg]);
-    } catch (err) { toast(err.message); } finally { S.disabled = false; }
+      const att = []; for (let i = 0; i < files.length; i++) { setP(i, 0, files[i].type.startsWith('image/') ? 'готовлю фото…' : 'отправляется…'); att.push(await chUpload(tid, files[i], fr => setP(i, fr))); setP(i, 1, 'загружено ✓'); }
+      pb.querySelector('[data-st]').textContent = 'Отправляется…';
+      const r = await fnS({ a: 'chat_send', tid, text, att }); pb.remove(); T.value = ''; T.style.height = ''; chDraft.set(tid, ''); pend = []; drawAtt(); chAdd([r.msg]);
+    } catch (err) { pb.remove(); toast('Не отправлено: ' + err.message + '. Сообщение и файлы остались, нажмите ➤ ещё раз.'); } finally { S.disabled = false; }
   };
   await chLoad(tid, true); CH.pollT = setInterval(() => { if (!document.hidden) chLoad(tid).catch(() => { }); }, 4000);
 }
@@ -95,11 +101,21 @@ function chFile(el) {
   }
 }
 function chView(u, kind, name) { const o = document.createElement('div'); o.className = 'chfull'; o.innerHTML = `<img src="${u}" alt="${chEsc(name)}">`; o.onclick = () => o.remove(); document.body.appendChild(o); }
-async function chUpload(tid, f) {
+function chPut(href, blob, onp) {   // PUT с процентами; если телефон не достаёт до сервера Яндекса - через функцию
+  return new Promise((ok, no) => {
+    if (relayOn()) return ydFilePut(href, blob, 'отправка файла').then(ok, no);
+    const x = new XMLHttpRequest(); x.open('PUT', href);
+    x.upload.onprogress = e => { if (e.lengthComputable) onp(e.loaded / e.total); };
+    x.onload = () => ok({ ok: x.status < 300, status: x.status });
+    x.onerror = () => ydFilePut(href, blob, 'отправка файла').then(ok, no);
+    x.send(blob);
+  });
+}
+async function chUpload(tid, f, onp) {
   const id = frRnd('abcdefghijklmnopqrstuvwxyz0123456789', 16); let blob = f, mime = f.type || 'application/octet-stream', name = f.name;
   if (/^image\/(jpeg|png|webp)$/.test(mime) && f.size > 700 * 1024) try { blob = await chShrink(f); mime = 'image/jpeg'; name = name.replace(/\.\w+$/, '') + '.jpg'; } catch (e) { }
   const j = await fnS({ a: 'chat_file', tid, id, up: true, size: blob.size });
-  if (!j.exists) { const u = await ydFilePut(j.href, blob, 'отправка файла'); if (!u.ok && u.status !== 201 && u.status !== 202) throw new Error('Диск не принял файл (код ' + u.status + ')'); }
+  if (!j.exists) { const u = await chPut(j.href, blob, onp || (() => { })); if (!u.ok && u.status !== 201 && u.status !== 202) throw new Error('Диск не принял файл (код ' + u.status + ')'); }
   return { id, name, size: blob.size, mime };
 }
 async function chShrink(f) {
