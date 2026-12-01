@@ -250,3 +250,20 @@ h2{font-size:12.5px;font-weight:650}
 .modal,.sgbox{z-index:120!important}#toast,.toast{z-index:130!important}
 .chs{background:var(--acc)!important;color:#fff!important;border:0!important;font-size:18px}
 .chup{margin-bottom:6px;font-size:13px}.chbar{height:6px;border-radius:3px;background:#fff4;margin:4px 0 2px;overflow:hidden}.chbar i{display:block;height:100%;width:0;background:#fff;transition:width .2s}.chbub.pnd{opacity:.85}
+/* 0.39.0: чат - ответы, реакции, голосовые, закреп, поиск */
+.chpin{padding:8px 14px;background:var(--accbg);font-size:14px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chsr{padding:8px 10px;background:var(--card)}.chsr input{width:100%;padding:10px 14px;border:1px solid var(--sep,#e5e7eb);border-radius:14px;font:inherit;font-size:16px;background:var(--bg);color:var(--fg)}
+.chold{align-self:center;border:0;background:var(--accbg);color:var(--acc);border-radius:14px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer;margin-bottom:6px}
+.chq{border-left:3px solid var(--acc);background:#0000000d;border-radius:8px;padding:4px 8px;margin-bottom:4px;font-size:13px;cursor:pointer;display:flex;flex-direction:column}.chq b{font-size:12px}.chq span{opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chbub.me .chq{background:#ffffff26;border-color:#fff}
+.chres{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}.chre{background:#00000014;border-radius:12px;padding:1px 8px;font-size:14px}.chre.mine{outline:1.5px solid var(--acc)}.chbub.me .chre{background:#ffffff30}
+.chdel{opacity:.7}.chbub.hl{animation:chhl 1.2s}@keyframes chhl{0%,60%{box-shadow:0 0 0 3px var(--acc)}}
+.tk{letter-spacing:-3px;margin-left:4px}.tk.rd{color:#7dd3fc;opacity:1}
+.chrep{display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--card);border-top:1px solid var(--sep,#e5e7eb);font-size:13px;border-left:3px solid var(--acc)}.chrep span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chrep button{border:0;background:none;font-size:16px;cursor:pointer;color:var(--fg)}
+.chemo{display:flex;justify-content:space-around;margin-bottom:10px}.chemo button{font-size:28px;border:0;background:none;padding:6px 8px;cursor:pointer}
+.chcard{display:block;width:100%;text-align:left;border:0;border-radius:12px;padding:10px 12px;background:#0000000f;color:inherit;font:inherit;margin-bottom:4px;cursor:pointer}.chbub.me .chcard{background:#ffffff26}.chcard small{display:block;opacity:.75}
+.chvoice{font-size:16px}audio{max-width:100%;height:40px}
+.chrec{display:flex;align-items:center;gap:12px;padding:10px 12px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px);background:var(--card)}.chrec b{flex:1}.chrec .dot{width:12px;height:12px;border-radius:50%;background:#ef4444;animation:chblink 1s infinite}@keyframes chblink{50%{opacity:.2}}
+.chrec button{border:0;border-radius:12px;padding:10px 14px;font:inherit;font-weight:600;background:var(--sep,#e5e7eb);color:var(--fg)}.chrec button.pri{background:var(--acc);color:#fff}
+.chwl{max-height:36vh;overflow:auto;margin:8px 0}.chwl button{display:block;width:100%;text-align:left;padding:10px 6px;border:0;border-bottom:1px solid var(--sep,#e5e7eb);background:none;color:var(--fg);font:inherit;cursor:pointer}
+.bdg.mut{background:#9ca3af}.chbub.wait{opacity:.6}.chp.q{background:none;padding-left:0;cursor:pointer}
