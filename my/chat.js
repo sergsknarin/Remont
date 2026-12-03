@@ -54,8 +54,10 @@
     if (m.deleted) { d.innerHTML = '<i style="opacity:.7">🚫 сообщение удалено</i><small>' + tm(m.ts) + '</small>'; return d; }
     const re = Object.entries(m.reactions || {}).map(([e, u]) => '<span>' + esc2(e) + (u.length > 1 ? ' ' + u.length : '') + '</span>').join('');
     d.innerHTML = (m.reply ? '<div class="q"><b>' + esc2(m.reply.n) + '</b> ' + esc2(m.reply.text || '📎') + '</div>' : '') + (m.att || []).map(a => '<div class="f" data-f="' + esc2(a.id) + '" data-n="' + esc2(a.name) + '" data-m="' + esc2(a.mime) + '" data-s="' + a.size + '" data-d="' + (a.dur || 0) + '"></div>').join('') +
-      (m.text ? '<div>' + esc2(m.text).replace(/\n/g, '<br>').replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener" style="color:inherit">$1</a>') + '</div>' : '') + (re ? '<div class="rc">' + re + '</div>' : '') + '<small>' + (m.edited ? 'изм. ' : '') + tm(m.ts) + (me ? ' <span class="tk">✓</span>' : '') + '</small>';
-    d.querySelectorAll('.f').forEach(fileEl); return d;
+      (m.card && m.card.t === 'ord' ? '<button type="button" class="ordcard" data-a="' + esc2(m.card.appt) + '" style="display:block;width:100%;margin:4px 0;padding:10px;border:0;border-radius:12px;background:var(--tint);color:#fff;font:600 15px inherit;font-family:inherit;text-align:left">📋 ' + esc2(m.card.name) + (m.card.n ? ' · ' + m.card.n + ' поз.' : '') + (m.card.total != null ? ' · ' + Number(m.card.total).toLocaleString('ru') + ' ₽' : '') + '<small style="display:block;font-weight:400;opacity:.9">Открыть и ответить</small></button>' : '') + (m.text ? '<div>' + esc2(m.text).replace(/\n/g, '<br>').replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener" style="color:inherit">$1</a>') + '</div>' : '') + (re ? '<div class="rc">' + re + '</div>' : '') + '<small>' + (m.edited ? 'изм. ' : '') + tm(m.ts) + (me ? ' <span class="tk">✓</span>' : '') + '</small>';
+    d.querySelectorAll('.f').forEach(fileEl);
+    const oc = d.querySelector('.ordcard'); if (oc) oc.onclick = () => { const b = document.getElementById('mcb'); if (b) b.click(); setTimeout(() => { const e = document.getElementById('ord_' + oc.dataset.a) || document.querySelector('.ord'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 150); };   // карточка «заказ на согласование»
+    return d;
   }
   function ticks() { document.querySelectorAll('#mcm .mb.me[data-seq]').forEach(b => { const rd = (X.reads.owner || 0) >= +b.dataset.seq, t = b.querySelector('.tk'); if (t) t.textContent = rd ? '✓✓' : '✓'; }); }
   function add(ms, first) {

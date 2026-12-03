@@ -39,7 +39,7 @@ function ordSignHTML(v) {
 function ordHTML(v) {
   const o = (C.orders || {})[v.id]; if (!o || o.status === "plan") return "";
   const r = ORD_RANK[o.status] == null ? 0 : ORD_RANK[o.status];
-  let h = `<div class="bh">Ваш заказ · ${dmy(v.date)}</div><div class="blk ord"><div class="steps">` + ORD_STEPS.map((s, i) => `<span class="${i < r ? "dn" : i === r ? "cu" : ""}">${s[1]}</span>`).join("") + `</div><div class="ost">${esc(o.statusName)}</div>`;
+  let h = `<div class="bh">Ваш заказ · ${dmy(v.date)}</div><div class="blk ord" id="ord_${esc(v.id)}"><div class="steps">` + ORD_STEPS.map((s, i) => `<span class="${i < r ? "dn" : i === r ? "cu" : ""}">${s[1]}</span>`).join("") + `</div><div class="ost">${esc(o.statusName)}</div>`;
   if (v.reason) h += `<div class="l" style="padding:0 14px 8px">Обращение: ${esc(v.reason)}</div>`;
   const waiting = o.status === "approval" && o.approval;
   if (o.approval && (waiting || o.status === "approved" || o.status === "declined" || Object.keys(o.decisions || {}).length)) {
