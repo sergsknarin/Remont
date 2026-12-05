@@ -602,14 +602,17 @@ function appt(id,back){
      const t=String(x.n||"")+(kind==="part"&&x.b?" ("+x.b+")":""),sub=(q!==1||pr!=null?nh(q)+(pr!=null?" × "+rub(pr)+" = "+rub(q*pr):""):"");
      return {t,sub,i:x.i,e,x}}).filter(r=>r.t):String(txt||"").split(", ").filter(Boolean).map(t=>({t,sub:"",i:null}));
    const rows=base.map(r=>`<div class="row${r.i!=null&&!a.tmp?" tap":""}"${r.i!=null&&!a.tmp?` data-ei="${esc(String(r.i))}" data-ek="${kind}"`:""}><div class="m"><div>${esc(r.t)}</div>${r.sub?`<div>${esc(r.sub)}</div>`:""}</div>${r.e?`<span class="pill g">Ждёт ПК</span>`:r.i!=null&&!a.tmp?`<span style="color:var(--mut)">✎</span>`:""}</div>`)
-   .concat(pi.filter(p=>p.kind===kind).map(p=>`<div class="row"><div class="m"><div>${esc(p.name+(p.brand?" ("+p.brand+")":"")+(kind==="part"&&+p.qty!==1?" ×"+p.qty:"")+(kind==="work"&&p.hours?" · "+nh(+p.hours)+" н/ч":""))}</div></div><span class="pill g">Ждёт ПК</span></div>`));
+   .concat(pi.filter(p=>p.kind===kind).map(p=>{const pq=kind==="part"?(+p.qty||1):1,pp=p.price!==undefined&&p.price!==""?+p.price:null;
+    return `<div class="row"><div class="m"><div>${esc(p.name+(p.brand?" ("+p.brand+")":"")+(kind==="work"&&p.hours?" · "+nh(+p.hours)+" н/ч":""))}</div>${pp!=null?`<div>${esc((kind==="part"?nh(pq)+" × "+rub(pp)+" = ":"")+rub(pq*pp))}</div>`:""}</div><span class="pill ${p.q?"w":"g"}">${p.q?"не отправлено":"Ждёт ПК"}</span></div>`}));
    return rows.length?`<div class="blk">${rows.join("")}</div>`:`<p class="empty">Пока нет</p>`};
  const sm=(arr,kind)=>(Array.isArray(arr)?arr:[]).reduce((t,x)=>{const e=pe.filter(p=>p.kind===kind&&String(p.item_id)===String(x.i)).pop(),q=e&&e.qty?+e.qty:+x.q,pr=e&&e.price!=null&&e.price!==""?+e.price:+(x.p||0);return t+q*pr},0);
- const sW=sm(a.wl,"work"),sP=sm(a.pl,"part"),hasP=Array.isArray(a.wl)&&(a.wl.concat(a.pl||[])).some(x=>x.p!=null);
+ const pend$=k=>pi.filter(p=>p.kind===k&&p.price!==undefined&&p.price!=="").reduce((t,p)=>t+(k==="part"?(+p.qty||1):1)*+p.price,0);
+ const nPend=pi.filter(p=>p.price!==undefined&&p.price!=="").length;
+ const sW=sm(a.wl,"work")+pend$("work"),sP=sm(a.pl,"part")+pend$("part"),hasP=(Array.isArray(a.wl)&&(a.wl.concat(a.pl||[])).some(x=>x.p!=null))||nPend>0;
  let h=`<div class="blk"><div class="fld"><div>Клиент</div><div>${esc(cl.name||"—")} ${tel(cl.phone)}</div></div><div class="fld"><div>Причина</div><div>${esc(a.reason||"—")}</div></div><div class="fld"><div>Статус</div><div>${pill(a.status)}</div></div></div>${a.tmp?`<p class="empty">Запись ещё не дошла до ПК - добавленное внесётся вместе с ней.</p>`:""}`;
  h+=`<div class="bh">Работы${hasP&&sW?" · "+rub(sW):""}</div>${lst(a.works,"work",a.wl)}<button class="btn sec" id="aW">＋ Работа</button>`;
  h+=`<div class="bh">Запчасти${hasP&&sP?" · "+rub(sP):""}</div>${lst(a.parts,"part",a.pl)}<button class="btn sec" id="aP">＋ Запчасть</button>`;
- if(hasP)h+=`<div class="blk"><div class="fld"><div>Итого по записи</div><div><b>${rub(sW+sP)}</b>${pe.length?" · с вашими правками":""}</div></div></div>`;
+ if(hasP)h+=`<div class="blk"><div class="fld"><div>Итого по записи</div><div><b>${rub(sW+sP)}</b>${pe.length?" · с вашими правками":""}${nPend?" · предварительно, часть ещё не на ПК":""}</div></div></div>`;
  const pn=pend.filter(p=>p.type==="note"&&p.akey===akey(a)),pp=pend.filter(p=>p.type==="photo"&&p.akey===akey(a));   // 0.25.0
  h+=`<div class="bh">Согласование клиентом</div><div id="aOrd"></div>`;
  h+=`<div class="bh">Комментарии</div><div class="blk">${a.notes?`<div class="notes">${esc(a.notes)}</div>`:""}${pn.map(p=>`<div class="row"><div class="m"><div>${esc(p.text)}</div></div><span class="pill g">${p.q?"⏳ нет сети":"Ждёт ПК"}</span></div>`).join("")}${!a.notes&&!pn.length?`<p class="empty">Пока нет</p>`:""}</div>`;
@@ -695,7 +698,7 @@ function itemPick(kind,a,back,keep){
   let h="";const it={};
   if(hist.length){h+=`<div class="bh">Было у этой машины</div><div class="blk">`;
    hist.forEach(x=>{const c=x.r!=null&&cat.find(y=>String(y.id)===String(x.r)),k="h"+x.i;
-    it[k]={key:k,ref:c||null,hist:x.i,n:x.n,b:x.b||"",a:x.a||"",h:c&&c.h||"",q:x.q||1};
+    it[k]={key:k,ref:c||null,hist:x.i,hp:x.p,n:x.n,b:x.b||"",a:x.a||"",h:c&&c.h||"",q:x.q||1};
     h+=`<div class="row tap" data-k="${k}"><span class="ck">${tick(k)}</span><div class="m"><div>${esc(x.n)}</div><div>${esc([x.b,x.a,W?"":"×"+nh(x.q||1),x.when].filter(Boolean).join(" · "))}</div></div></div>`});
    h+=`</div><div class="bh">${W?"Справочник работ":"Склад"}</div>`}
   if(!f.length&&!hist.length){box.innerHTML=`<p class="empty">Ничего не нашлось - добавьте как свою</p>`;return}
@@ -715,17 +718,21 @@ function itemReview(kind,a,back){
  let h=`<div class="blk frm">`;
  chosen.forEach((c,i)=>{const st=!W&&c.ref?" · остаток "+nh(c.ref.qty||0):"";
   h+=`<div class="rv"><div class="m"><div>${esc(c.n)}</div><div>${esc([c.b,c.a].filter(Boolean).join(" · ")+st)}${c.hist?" · цена как в прошлый раз":""}</div></div>
-   <input type="text" inputmode="decimal" data-i="${i}" value="${W?(c.h?nh(c.h):""):nh(c.q||1)}" placeholder="${W?"н/ч":"кол-во"}"><span class="u">${W?"н/ч":"шт"}</span><button class="x" data-x="${i}" aria-label="Убрать">✕</button></div>`});
+   <input type="text" inputmode="decimal" data-i="${i}" value="${W?(c.h?nh(c.h):""):nh(c.q||1)}" placeholder="${W?"н/ч":"кол-во"}"><span class="u">${W?"н/ч":"шт"}</span><button class="x" data-x="${i}" aria-label="Убрать">✕</button></div>`;
+  if(c.pv===undefined){const sg=sugPrice(kind,c.ref,c.hist?{p:c.hp}:null,c.h);c.pv=sg!=null?nh(sg):"";c.pAuto=true}
+  h+=`<div class="rv"><div class="m"><div style="color:var(--mut);font-size:13px">${W?"Цена работы":"Цена за штуку"}</div></div><input type="text" inputmode="decimal" data-p="${i}" value="${esc(c.pv)}" placeholder="пусто"><span class="u">₽</span><span style="width:26px"></span></div>`});
  h+=`</div><button class="btn" id="rAll">Добавить все (${chosen.length})</button><div class="err" id="re2"></div>`;
  M.innerHTML=h;
  M.querySelectorAll("button.x").forEach(b=>b.onclick=()=>{chosen.splice(+b.dataset.x,1);itemReview(kind,a,back)});
- M.querySelectorAll(".rv input").forEach(inp=>inp.oninput=()=>{const c=chosen[+inp.dataset.i];if(W)c.h=inp.value;else c.q=inp.value});
+ M.querySelectorAll(".rv input[data-i]").forEach(inp=>inp.oninput=()=>{const c=chosen[+inp.dataset.i];if(W){c.h=inp.value;if(c.pAuto){const sg=sugPrice(kind,c.ref,c.hist?{p:c.hp}:null,c.h),pi2=M.querySelector('input[data-p="'+inp.dataset.i+'"]');c.pv=sg!=null?nh(sg):"";if(pi2)pi2.value=c.pv}}else c.q=inp.value});
+ M.querySelectorAll(".rv input[data-p]").forEach(inp=>inp.oninput=()=>{const c=chosen[+inp.dataset.p];c.pv=inp.value;c.pAuto=false});
  const num=v=>parseFloat(String(v||"").replace(",","."));
  rAll.onclick=async()=>{
-  for(const c of chosen){const v=W?c.h:c.q;if(String(v).trim()&&!(num(v)>0)||(!W&&!(num(v)>0))){re2.textContent=(W?"Нормо-часы":"Количество")+" - числом: "+c.n;return}}
+  for(const c of chosen){if(String(c.pv||"").trim()&&!(num(c.pv)>=0)){re2.textContent="Цена - числом: "+c.n;return}const v=W?c.h:c.q;if(String(v).trim()&&!(num(v)>0)||(!W&&!(num(v)>0))){re2.textContent=(W?"Нормо-часы":"Количество")+" - числом: "+c.n;return}}
   rAll.disabled=true;let done=0;
   try{for(const c of chosen.slice()){const o=itemMsg(kind,a,c.ref?c.ref.id:"",c.n);if(c.hist)o.hist_id=c.hist;
     if(W)o.hours=String(c.h).trim()?String(num(c.h)):"";else{o.qty=String(num(c.q));o.brand=c.b;o.article=c.a}
+    if(String(c.pv||"").trim()&&num(c.pv)>=0)o.price=String(num(c.pv));
     await send(o);done++;chosen.shift()}
    appt(akey(a),back)}
   catch(e){re2.textContent="Отправлено "+done+", остальное не ушло: "+e.message;rAll.disabled=false}};
@@ -740,8 +747,10 @@ function itemForm(kind,a,back,x,pre){pre=pre||{};
  if(!W&&!x)h+=`<label for="xb">Производитель</label><input type="text" id="xb" value="${esc(pre.b||"")}"><label for="xa">Артикул</label><input type="text" id="xa" value="${esc(pre.a||"")}">`;
  h+=W?`<label for="xh">Нормо-часы</label><input type="text" id="xh" inputmode="decimal" value="${x&&x.h?nh(x.h):""}" placeholder="например 1,5">`
      :`<label for="xq">Количество</label><input type="text" id="xq" inputmode="decimal" value="${pre.q?nh(pre.q):1}">`;
+ const sg0=sugPrice(kind,x,pre.i?{p:pre.p}:null,x&&x.h?x.h:0);
+ h+=`<label for="xp">${W?"Цена работы, ₽":"Цена за штуку, ₽"}</label><input type="text" id="xp" inputmode="decimal" value="${sg0!=null?nh(sg0):""}" placeholder="если не знаете - пусто">`;
  h+=`</div><button class="btn" id="xs">Добавить</button><div class="err" id="xe"></div>`;
- h+=pre.i?`<p class="empty">Цена - как ставили в прошлый раз${W?" (если изменить нормо-часы - пересчитается)":""}.</p>`:!x?`<p class="empty">${W?"Цена: нормо-часы × стоимость нормо-часа из программы.":"Цену поставите на ПК."}</p>`:"";
+ h+=pre.i?`<p class="empty">Цена - как ставили в прошлый раз${W?" (если изменить нормо-часы - пересчитается)":""}.</p>`:!x?`<p class="empty">Цену можно вписать сразу. Если оставить пустой, программа поставит свою, а у своей позиции будет 0.</p>`:"";
  M.innerHTML=h;
  const num=v=>parseFloat(String(v||"").replace(",","."));
  xs.onclick=async()=>{
@@ -750,6 +759,7 @@ function itemForm(kind,a,back,x,pre){pre=pre||{};
   if(W){const hv=num(xh.value);if(xh.value.trim()&&!(hv>0)){xe.textContent="Нормо-часы - числом, например 1,5";return}o.hours=xh.value.trim()?String(hv):""}
   else{const q=num(xq.value);if(!(q>0)){xe.textContent="Количество - числом";return}o.qty=String(q);
    if(x){o.brand=x.brand||"";o.article=x.art||"";if(q>(x.qty||0)&&!confirm("На складе "+nh(x.qty||0)+". Всё равно добавить?"))return}else{o.brand=xb.value.trim();o.article=xa.value.trim()}}
+  const pv=num(xp.value);if(xp.value.trim()){if(!(pv>=0)){xe.textContent="Цена - числом";return}o.price=String(pv)}
   xs.disabled=true;try{await send(o);appt(akey(a),back)}catch(e){xe.textContent=e.message;xs.disabled=false}};
 }
 function itemEdit(a,kind,iid,back){
@@ -834,6 +844,13 @@ async function chatScr(a){
  const go1=async()=>{const t=ct.value.trim();if(!t)return;cs.disabled=true;try{await ownCall({a:"chat_send",tid,text:t});ct.value="";await draw();const b=document.getElementById("cm");if(b)b.scrollTop=b.scrollHeight}catch(e){ce.textContent=e.message}cs.disabled=false};
  cs.onclick=go1;ct.onkeydown=e=>{if(e.key==="Enter")go1()};
 }
+// подсказка цены на телефоне (без интернета): история машины -> каталог/склад -> нормо-час из программы
+function sugPrice(kind,ref,hist,hours){const W=kind==="work",num=v=>parseFloat(String(v||"").replace(",","."));
+ const hp=hist&&hist.p!=null?+hist.p:null,rp=ref&&ref.p!=null?+ref.p:null,rh=ref&&+ref.h>0?+ref.h:0,hv=num(hours);
+ if(!W)return hp>0?hp:rp>0?rp:null;
+ const base=hp>0?hp:rp>0?rp:null;
+ if(base!=null){return rh>0&&hv>0&&Math.abs(hv-rh)>1e-9?Math.round(base/rh*hv*100)/100:base}
+ return D.rate>0&&hv>0?Math.round(D.rate*hv*100)/100:null}
 let findTimer;
 function find(){
  head("Поиск","VIN, госномер, артикул");
