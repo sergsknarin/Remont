@@ -540,9 +540,9 @@ function car(id,back){
 }
 // ---------- 0.35.0: ссылка для клиента из карточки авто ----------
 // Ключи, выданные с телефона, лежат на Диске в app:/autoservice/phone_links.json (links - выданные, revoked - отозванные, в том числе выданные на ПК).
-// Облачная функция 1.5.0 принимает и их, и ссылки с ПК (data.json). Страница клиента - сайт /my/#k=ключ.
+// Облачная функция 1.5.0 принимает и их, и ссылки с ПК (data.json). Страница клиента - сайт /client/#k=ключ.
 const PL_PATH=DIR+"/phone_links.json";
-const linkUrl=k=>new URL("../my/",location.href).href+"#k="+k;
+const linkUrl=k=>new URL("../client/",location.href).href+"#k="+k;
 async function plLoad(){const x=(await ydGetJson(PL_PATH))||{};return{links:Array.isArray(x.links)?x.links:[],revoked:Array.isArray(x.revoked)?x.revoked:[]}}
 async function plSave(x){await ydPut(PL_PATH,JSON.stringify(x))}
 const newKey=()=>{const a=crypto.getRandomValues(new Uint8Array(24)),al="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";return[...a].map(n=>al[n%al.length]).join("")};
@@ -575,7 +575,7 @@ async function clientLink(c,cl){
    const ph=String((cl&&cl.phone)||"").replace(/[^\d+]/g,""),u=encodeURIComponent(t);
    box.querySelector(".lk-b").innerHTML=`<a class="btn" href="https://wa.me/${ph.replace(/^\+/,"")}?text=${u}">WhatsApp</a><a class="btn sec" href="https://t.me/share/url?url=${encodeURIComponent(linkUrl(k))}&text=${encodeURIComponent(t.split("\n")[0])}">Telegram</a><a class="btn sec" href="sms:${ph}?&body=${u}">СМС</a>`};
   document.getElementById("lkC").onclick=async()=>{try{await navigator.clipboard.writeText(linkUrl(k));E("Ссылка скопирована")}catch(e){const r=document.createRange();r.selectNodeContents(document.getElementById("lkU"));const g=getSelection();g.removeAllRanges();g.addRange(r);E("Выделено - нажмите «Копировать»")}};
-  document.getElementById("lkQ").onclick=()=>{location.href="../my/qr.html#"+linkUrl(k)};
+  document.getElementById("lkQ").onclick=()=>{location.href="../client/qr.html#"+linkUrl(k)};
   document.getElementById("lkR").onclick=async()=>{if(!await askSheet("Отозвать ссылку?","Клиент больше не сможет по ней войти.","Отозвать",true))return;
    try{const x=await plLoad();for(const l of act)if(!x.revoked.includes(l.k))x.revoked.push(l.k);x.links=x.links.filter(l=>!x.revoked.includes(l.k));await plSave(x);act.length=0;draw(null,"Ссылка отозвана")}catch(e){E("Не удалось отозвать: "+e.message)}};
  };

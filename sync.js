@@ -225,5 +225,5 @@ async function friendLink(f, fresh) {
     (navigator.share ? [{ k: 'share', t: 'Отправить (WhatsApp, Telegram, СМС…)', cls: 'pri' }] : []).concat([{ k: 'copy', t: 'Копировать' }, { k: 'qr', t: 'Показать QR' }, { k: null, t: 'Готово' }]));
   if (k === 'share') { try { await navigator.share({ title: 'Справочник ремонта', text, url }); } catch (e) { } return friendLink(f); }
   if (k === 'copy') { try { await navigator.clipboard.writeText(url); toast('Скопировано'); } catch (e) { toast('Не скопировалось - выделите ссылку вручную'); } return friendLink(f); }
-  if (k === 'qr') { location.href = 'my/qr.html#' + url; }
+  if (k === 'qr') { location.href = 'client/qr.html#' + url; }
 }
