@@ -707,7 +707,7 @@ function itemPick(kind,a,back,keep){
   if(!f.length&&!hist.length){box.innerHTML=`<p class="empty">Ничего не нашлось - добавьте как свою</p>`;return}
   h+=`<div class="blk">`;
   for(const x of f){const k="c"+x.id;it[k]={key:k,ref:x,hist:null,n:x.name,b:x.brand||"",a:x.art||"",h:x.h||"",q:1};
-   h+=`<div class="row tap" data-k="${k}"><span class="ck">${tick(k)}</span><div class="m"><div>${esc(x.name)}</div><div>${esc(W?(x.h?nh(x.h)+" н/ч":""):[x.brand,x.art,"остаток "+nh(x.qty||0)+(x.unit?" "+x.unit:"")].filter(Boolean).join(" · "))}</div></div></div>`}
+   h+=`<div class="row tap" data-k="${k}"><span class="ck">${tick(k)}</span><div class="m"><div>${esc(x.name)}</div><div>${esc(W?[(x.h?(x.f?"от ":"")+nh(x.h)+" н/ч":""),(x.p?(x.f?"от ":"")+rub0(x.p):""),x.n&&x.n!==x.name?x.n:""].filter(Boolean).join(" · "):[x.brand,x.art,"остаток "+nh(x.qty||0)+(x.unit?" "+x.unit:"")].filter(Boolean).join(" · "))}</div></div></div>`}
   box.innerHTML=h+`</div>`;
   box.querySelectorAll(".row.tap").forEach(r=>r.onclick=()=>{const k=r.dataset.k,i=chosen.findIndex(c=>c.key===k);
    if(i>=0)chosen.splice(i,1);else chosen.push(it[k]);r.querySelector(".ck").textContent=tick(k);cnt()})};
@@ -723,7 +723,7 @@ function itemReview(kind,a,back){
   h+=`<div class="rv"><div class="m"><div>${esc(c.n)}</div><div>${esc([c.b,c.a].filter(Boolean).join(" · ")+st)}${c.hist?" · цена как в прошлый раз":""}</div></div>
    <input type="text" inputmode="decimal" data-i="${i}" value="${W?(c.h?nh(c.h):""):nh(c.q||1)}" placeholder="${W?"н/ч":"кол-во"}"><span class="u">${W?"н/ч":"шт"}</span><button class="x" data-x="${i}" aria-label="Убрать">✕</button></div>`;
   if(c.pv===undefined){const sg=sugPrice(kind,c.ref,c.hist?{p:c.hp}:null,c.h);c.pv=sg!=null?nh(sg):"";c.pAuto=true}
-  h+=`<div class="rv"><div class="m"><div style="color:var(--mut);font-size:13px">${W?"Цена работы":"Цена за штуку"}</div></div><input type="text" inputmode="decimal" data-p="${i}" value="${esc(c.pv)}" placeholder="пусто"><span class="u">₽</span><span style="width:26px"></span></div>`});
+  h+=`<div class="rv"><div class="m"><div style="color:var(--mut);font-size:13px">${W?(c.ref&&c.ref.f?"Цена работы (в справочнике «от»)":"Цена работы"):"Цена за штуку"}</div>${W&&c.ref&&c.ref.n?`<div style="font-size:12px;color:var(--mut)">Влияет: ${esc(c.ref.n)}</div>`:""}</div><input type="text" inputmode="decimal" data-p="${i}" value="${esc(c.pv)}" placeholder="пусто"><span class="u">₽</span><span style="width:26px"></span></div>`});
  h+=`</div><button class="btn" id="rAll">Добавить все (${chosen.length})</button><div class="err" id="re2"></div>`;
  M.innerHTML=h;
  M.querySelectorAll("button.x").forEach(b=>b.onclick=()=>{chosen.splice(+b.dataset.x,1);itemReview(kind,a,back)});
