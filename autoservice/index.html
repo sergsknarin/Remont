@@ -597,16 +597,16 @@ function appt(id,back){
  const pi=pend.filter(p=>p.type==="item"&&(p.akey||String(p.appt_id))===akey(a));
  // позиции берём по отдельности (wl/pl с ПК): в названиях из каталога бывают запятые, и деление строки по ", " рвало одну запчасть на несколько «строк»
  const rub=v=>(Math.round(v*100)/100).toLocaleString("ru-RU")+" ₽";
- const pe=pend.filter(p=>p.type==="itemedit"&&p.akey===akey(a));
+ const pe=pend.filter(p=>p.type==="itemedit"&&p.akey===akey(a)),pd=pend.filter(p=>p.type==="itemdel"&&p.akey===akey(a)),isDel=(k,i)=>pd.some(p=>p.kind===k&&String(p.item_id)===String(i));
  const lst=(txt,kind,arr)=>{
    const base=Array.isArray(arr)?arr.map(x=>{const e=pe.filter(p=>p.kind===kind&&String(p.item_id)===String(x.i)).pop(),q=e&&e.qty!=null&&e.qty!==""?+e.qty:+x.q,pr=e&&e.price!=null&&e.price!==""?+e.price:(x.p==null?null:+x.p);
      const t=String(x.n||"")+(kind==="part"&&x.b?" ("+x.b+")":""),sub=(q!==1||pr!=null?nh(q)+(pr!=null?" × "+rub(pr)+" = "+rub(q*pr):""):"");
-     return {t,sub,i:x.i,e,x}}).filter(r=>r.t):String(txt||"").split(", ").filter(Boolean).map(t=>({t,sub:"",i:null}));
-   const rows=base.map(r=>`<div class="row${r.i!=null&&!a.tmp?" tap":""}"${r.i!=null&&!a.tmp?` data-ei="${esc(String(r.i))}" data-ek="${kind}"`:""}><div class="m"><div>${esc(r.t)}</div>${r.sub?`<div>${esc(r.sub)}</div>`:""}</div>${r.e?`<span class="pill g">Ждёт ПК</span>`:r.i!=null&&!a.tmp?`<span style="color:var(--mut)">✎</span>`:""}</div>`)
+     return {t,sub,i:x.i,e,x,del:isDel(kind,x.i)}}).filter(r=>r.t):String(txt||"").split(", ").filter(Boolean).map(t=>({t,sub:"",i:null}));
+   const rows=base.map(r=>`<div class="row${r.i!=null&&!a.tmp?" tap":""}"${r.i!=null&&!a.tmp?` data-ei="${esc(String(r.i))}" data-ek="${kind}"`:""}><div class="m"><div${r.del?' style="text-decoration:line-through;opacity:.6"':""}>${esc(r.t)}</div>${r.sub?`<div>${esc(r.sub)}</div>`:""}</div>${r.del?`<span class="pill w">удалится</span>`:r.e?`<span class="pill g">Ждёт ПК</span>`:r.i!=null&&!a.tmp?`<span style="color:var(--mut)">✎</span>`:""}</div>`)
    .concat(pi.filter(p=>p.kind===kind).map(p=>{const pq=kind==="part"?(+p.qty||1):1,pp=p.price!==undefined&&p.price!==""?+p.price:null;
-    return `<div class="row"><div class="m"><div>${esc(p.name+(p.brand?" ("+p.brand+")":"")+(kind==="work"&&p.hours?" · "+nh(+p.hours)+" н/ч":""))}</div>${pp!=null?`<div>${esc((kind==="part"?nh(pq)+" × "+rub(pp)+" = ":"")+rub(pq*pp))}</div>`:""}</div><span class="pill ${p.q?"w":"g"}">${p.q?"не отправлено":"Ждёт ПК"}</span></div>`}));
+    return `<div class="row tap" data-pf="${esc(p.file)}"><div class="m"><div>${esc(p.name+(p.brand?" ("+p.brand+")":"")+(kind==="work"&&p.hours?" · "+nh(+p.hours)+" н/ч":""))}</div>${pp!=null?`<div>${esc((kind==="part"?nh(pq)+" × "+rub(pp)+" = ":"")+rub(pq*pp))}</div>`:""}</div><span class="pill ${p.q?"w":"g"}">${p.q?"не отправлено":"Ждёт ПК"}</span></div>`}));
    return rows.length?`<div class="blk">${rows.join("")}</div>`:`<p class="empty">Пока нет</p>`};
- const sm=(arr,kind)=>(Array.isArray(arr)?arr:[]).reduce((t,x)=>{const e=pe.filter(p=>p.kind===kind&&String(p.item_id)===String(x.i)).pop(),q=e&&e.qty?+e.qty:+x.q,pr=e&&e.price!=null&&e.price!==""?+e.price:+(x.p||0);return t+q*pr},0);
+ const sm=(arr,kind)=>(Array.isArray(arr)?arr:[]).reduce((t,x)=>{if(isDel(kind,x.i))return t;const e=pe.filter(p=>p.kind===kind&&String(p.item_id)===String(x.i)).pop(),q=e&&e.qty?+e.qty:+x.q,pr=e&&e.price!=null&&e.price!==""?+e.price:+(x.p||0);return t+q*pr},0);
  const pend$=k=>pi.filter(p=>p.kind===k&&p.price!==undefined&&p.price!=="").reduce((t,p)=>t+(k==="part"?(+p.qty||1):1)*+p.price,0);
  const nPend=pi.filter(p=>p.price!==undefined&&p.price!=="").length;
  const sW=sm(a.wl,"work")+pend$("work"),sP=sm(a.pl,"part")+pend$("part"),hasP=(Array.isArray(a.wl)&&(a.wl.concat(a.pl||[])).some(x=>x.p!=null))||nPend>0;
@@ -632,6 +632,7 @@ function appt(id,back){
   aNs.onclick=async()=>{if(!aTx.value.trim()){aNe.textContent="Напишите комментарий";return}aNs.disabled=true;
    try{await send({type:"note",text:aTx.value.trim(),...ref()});appt(akey(a),back)}catch(e){aNe.textContent="Не сохранилось: "+e.message;aNs.disabled=false}}};
  if(a.id&&document.getElementById("aSt"))aSt.onclick=()=>statusSheet(a,back);
+ M.querySelectorAll("[data-pf]").forEach(r=>r.onclick=()=>pendItemSheet(r.dataset.pf,a,back));
  M.querySelectorAll("[data-ei]").forEach(r=>r.onclick=()=>itemEdit(a,r.dataset.ek,r.dataset.ei,back));
  aW.onclick=()=>{itemQ="";itemPick("work",a,back)};aP.onclick=()=>{itemQ="";itemPick("part",a,back)};
  if(c)aC.onclick=()=>openCar(c.id,()=>appt(akey(a),back));
@@ -767,9 +768,10 @@ function itemForm(kind,a,back,x,pre){pre=pre||{};
 function itemEdit(a,kind,iid,back){
  const x=((kind==="work"?a.wl:a.pl)||[]).find(z=>String(z.i)===String(iid));if(!x)return;
  const o=document.createElement("div");o.className="shov";
- o.innerHTML=`<div class="shbx" role="dialog"><h3>${esc(x.n||"")}</h3><div class="frm"><label for="eq">Количество</label><input type="text" id="eq" inputmode="decimal" value="${nh(+x.q||1)}"><label for="ep">Цена за единицу, ₽</label><input type="text" id="ep" inputmode="decimal" value="${x.p==null?"":nh(+x.p)}"></div><div class="err" id="ee"></div><button class="ok" id="eo">Сохранить</button><button id="ec">Отмена</button></div>`;
+ o.innerHTML=`<div class="shbx" role="dialog"><h3>${esc(x.n||"")}</h3><div class="frm"><label for="eq">Количество</label><input type="text" id="eq" inputmode="decimal" value="${nh(+x.q||1)}"><label for="ep">Цена за единицу, ₽</label><input type="text" id="ep" inputmode="decimal" value="${x.p==null?"":nh(+x.p)}"></div><div class="err" id="ee"></div><button class="ok" id="eo">Сохранить</button><button class="bad" id="ed">Удалить из записи</button><button id="ec">Отмена</button></div>`;
  document.body.appendChild(o);
  o.onclick=e=>{if(e.target===o)o.remove()};ec.onclick=()=>o.remove();
+ ed.onclick=async()=>{if(!(await askSheet("Удалить из записи?",x.n||"","Удалить",true)))return;o.remove();try{await send({type:"itemdel",kind,item_id:String(iid),name:x.n||"",akey:akey(a),appt_id:a.id})}catch(er){}appt(akey(a),back)};
  const num=v=>parseFloat(String(v||"").replace(/\s/g,"").replace(",","."));
  eo.onclick=async()=>{const q=num(eq.value),p=ep.value.trim()===""?null:num(ep.value);
   if(!(q>0)){ee.textContent="Количество - числом больше нуля";return}
@@ -853,6 +855,23 @@ function sugPrice(kind,ref,hist,hours){const W=kind==="work",num=v=>parseFloat(S
  const base=hp>0?hp:rp>0?rp:null;
  if(base!=null){return rh>0&&hv>0&&Math.abs(hv-rh)>1e-9?Math.round(base/rh*hv*100)/100:base}
  return D.rate>0&&hv>0?Math.round(D.rate*hv*100)/100:null}
+function pendItemSheet(file,a,back){
+ const p=pend.find(x=>x.file===file);if(!p)return;const W=p.kind==="work";
+ const o=document.createElement("div");o.className="shov";
+ o.innerHTML=`<div class="shbx" role="dialog"><h3>${esc(p.name)}</h3><div class="frm">${W?`<label for="pq">Нормо-часы</label><input type="text" id="pq" inputmode="decimal" value="${p.hours?nh(+p.hours):""}">`:`<label for="pq">Количество</label><input type="text" id="pq" inputmode="decimal" value="${nh(+p.qty||1)}">`}<label for="pp">${W?"Цена работы, ₽":"Цена за штуку, ₽"}</label><input type="text" id="pp" inputmode="decimal" value="${p.price!==undefined&&p.price!==""?nh(+p.price):""}"></div><div class="err" id="pe2"></div><button class="ok" id="ps">Сохранить</button><button class="bad" id="pdl">Убрать из отправки</button><button id="pc">Отмена</button></div>`;
+ document.body.appendChild(o);o.onclick=e=>{if(e.target===o)o.remove()};pc.onclick=()=>o.remove();
+ const num=v=>parseFloat(String(v||"").replace(/\s/g,"").replace(",","."));
+ ps.onclick=async()=>{const q=num(pq.value),pr=pp.value.trim()===""?null:num(pp.value);
+  if(W){if(pq.value.trim()&&!(q>0)){pe2.textContent="Нормо-часы - числом";return}p.hours=pq.value.trim()?String(q):""}else{if(!(q>0)){pe2.textContent="Количество - числом";return}p.qty=String(q)}
+  if(pr!=null&&!(pr>=0)){pe2.textContent="Цена - числом";return}
+  if(pr==null)delete p.price;else p.price=String(pr);
+  p.q=true;LSs("as_pending",pend);o.remove();flush();appt(akey(a),back)};   // тем же именем файла - перезапишет ещё не принятое ПК
+ pdl.onclick=async()=>{
+  if(!p.q){try{const r=await yd("/resources?permanently=true&path="+encodeURIComponent(DIR+"/inbox/"+p.file),{method:"DELETE"});
+    if(r.status===404){o.remove();await infoSheet("ПК уже внёс позицию","Обновите данные с ПК: позиция появится в списке записи, там её можно удалить.");return}}
+   catch(e){pe2.textContent="Не удалось убрать: "+e.message;return}}
+  pend=pend.filter(x=>x.file!==file);LSs("as_pending",pend);o.remove();appt(akey(a),back)};
+}
 const APPT_ST=["Запланирована","Открыт","В работе","Закрыт"];
 function statusSheet(a,back){
  const cur=(pend.filter(p=>p.type==="apptstatus"&&p.akey===akey(a)).pop()||{}).status||a.status;
