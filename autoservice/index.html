@@ -611,11 +611,12 @@ function appt(id,back){
  h+=`<div class="bh">Запчасти${hasP&&sP?" · "+rub(sP):""}</div>${lst(a.parts,"part",a.pl)}<button class="btn sec" id="aP">＋ Запчасть</button>`;
  if(hasP)h+=`<div class="blk"><div class="fld"><div>Итого по записи</div><div><b>${rub(sW+sP)}</b>${pe.length?" · с вашими правками":""}</div></div></div>`;
  const pn=pend.filter(p=>p.type==="note"&&p.akey===akey(a)),pp=pend.filter(p=>p.type==="photo"&&p.akey===akey(a));   // 0.25.0
+ h+=`<div class="bh">Согласование клиентом</div><div id="aOrd"></div>`;
  h+=`<div class="bh">Комментарии</div><div class="blk">${a.notes?`<div class="notes">${esc(a.notes)}</div>`:""}${pn.map(p=>`<div class="row"><div class="m"><div>${esc(p.text)}</div></div><span class="pill g">${p.q?"⏳ нет сети":"Ждёт ПК"}</span></div>`).join("")}${!a.notes&&!pn.length?`<p class="empty">Пока нет</p>`:""}</div>`;
  h+=`<div class="bh">Фото: на ПК ${a.nfiles||0}${pp.length?", отправлено с телефона "+pp.length:""}</div>${pp.length?`<div class="blk ph" id="aPv"></div>`:""}`;
  h+=`<input type="file" id="aPf" accept="image/*" multiple hidden><button class="btn" id="aPh">📷 Добавить фото</button><div id="aPs" class="err" style="color:var(--fg)"></div><button class="btn sec" id="aNt">💬 Комментарий</button><div id="aNb"></div>`;
  if(c)h+=`<button class="btn sec" id="aC">Карточка авто</button>`;
- M.innerHTML=h;M.scrollTop=0;
+ M.innerHTML=h;M.scrollTop=0;window.__ordBack=back;{const ob=document.getElementById("aOrd");if(ob)ordBox(a,ob,pe)}
  if(pp.length)Promise.all(pp.map(p=>idb("get",p.img).catch(()=>null))).then(bs=>{const box=document.getElementById("aPv");if(box)box.innerHTML=pp.map((p,i)=>bs[i]?`<img src="${URL.createObjectURL(bs[i])}" alt="">`:`<div class="empty">📷 ${p.q?"⏳":"✓"}</div>`).join("")});
  const ref=()=>a.tmp?{appt_tmp:a.tmp,akey:akey(a)}:{appt_id:a.id,akey:akey(a)};
  aPh.onclick=()=>aPf.click();
@@ -764,6 +765,74 @@ function itemEdit(a,kind,iid,back){
   if(q===+x.q&&(p==null||p===+x.p)){o.remove();return}
   eo.disabled=true;
   try{const m={type:"itemedit",kind,item_id:String(iid),name:x.n||"",qty:String(q),akey:akey(a),appt_id:a.id};if(p!=null)m.price=String(p);await send(m);o.remove();appt(akey(a),back)}catch(er){ee.textContent=er.message;eo.disabled=false}};
+}
+
+// ---- 0.35.0: согласование работ и запчастей и чат с клиентом - напрямую через облачную функцию (ПК не нужен) ----
+const FKEY="rr_fnkey";let fnTok="";
+const fkey=()=>{try{return localStorage.getItem(FKEY)||""}catch(e){return ""}};
+async function fnRaw(b){let r,j;try{r=await fetch(FN_URL,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(b)});j=await r.json()}catch(e){throw new Error("Нет связи с функцией")}
+ if(!j||j.ok===false||r.status>=400){const er=new Error((j&&j.error)||"Ошибка "+r.status);er.code=r.status;throw er}return j}
+async function ownCall(b){
+ const viaVk=typeof vkRole==="function"&&vkRole()==="owner"&&(vkS()||{}).s;
+ const login=async()=>{if(viaVk)return vkS().s;const k=fkey();if(!k)throw new Error("nokey");return(await fnRaw({a:"pc_login",key:k})).s};
+ if(!fnTok)fnTok=await login();
+ try{return await fnRaw({...b,s:fnTok})}catch(e){if(e.code===401||/вход|подпис|истёк|токен/i.test(e.message)){fnTok=await login();return fnRaw({...b,s:fnTok})}throw e}}
+const hasOwn=()=>!!fkey()||(typeof vkRole==="function"&&vkRole()==="owner");
+const ORD_NEXT={plan:["accepted"],accepted:["working"],approved:["working"],declined:["working"],working:["ready"]};
+const ORD_BTN={accepted:"Принять в работу",working:"В работу",ready:"Готов к выдаче"};
+function askKey(back){
+ head("Связь с клиентами","");
+ M.innerHTML=`<div class="blk frm"><label for="kk">Ключ владельца</label><input type="text" id="kk" autocomplete="off" autocapitalize="off" placeholder="43 знака"></div><button class="btn" id="ks">Сохранить</button><div class="err" id="ke"></div><p class="empty">Ключ показывает программа на ПК: «Телефон» → «Копии и телефон…» → «Чат с клиентами». Вводится один раз.</p>`;
+ ks.onclick=async()=>{const k=kk.value.trim();if(k.length<24){ke.textContent="Ключ короче 24 знаков - скопируйте целиком";return}
+  ks.disabled=true;try{await fnRaw({a:"pc_login",key:k});localStorage.setItem(FKEY,k);fnTok="";back()}catch(e){ke.textContent=e.message;ks.disabled=false}}}
+async function ordBox(a,box,pe){
+ if(!a.id||!a.car){box.innerHTML="";return}
+ if(!hasOwn()){box.innerHTML=`<button class="btn sec" id="oK">Подключить связь с клиентами</button>`;oK.onclick=()=>askKey(()=>appt(akey(a),window.__ordBack));return}
+ box.innerHTML=`<p class="empty">Загрузка…</p>`;
+ let o;try{o=(await ownCall({a:"ord_get",appt:String(a.id)})).order}catch(e){box.innerHTML=`<p class="empty">Согласование: ${esc(e.message==="nokey"?"нет ключа":e.message)}</p>`;return}
+ const ap=o.approval,dec=(o.decisions&&o.decisions[o.round])||{},its=ap?ap.items:[];
+ let h="",sy=0,sn=0,sw=0;
+ for(const x of its){const d=dec[x.id],t=(+x.qty||1)*(+x.price||0);if(!d)sw+=t;else if(d.d==="yes")sy+=t;else sn+=t}
+ h+=`<div class="blk"><div class="fld"><div>Статус заказа</div><div><b>${esc(o.statusName||o.status)}</b>${o.round?" · цикл "+o.round:""}</div></div></div>`;
+ if(its.length){h+=`<div class="blk">${its.map(x=>{const d=dec[x.id];return `<div class="row"><div class="m"><div>${esc(x.name)}</div><div>${nh(+x.qty||1)}${x.price!=null?" × "+rub0(+x.price)+" = "+rub0((+x.qty||1)*+x.price):""}${d&&d.alt?" · вариант: "+esc(d.alt):""}</div></div><span class="pill ${d?(d.d==="yes"?"ok":"w"):"g"}">${d?(d.d==="yes"?"✓ согласовано":"✕ отказ"):"⏳ ждёт"}</span></div>`}).join("")}</div>`;
+  h+=`<div class="blk"><div class="fld"><div>Согласовано</div><div>${rub0(sy)}</div></div><div class="fld"><div>Ждёт ответа</div><div>${rub0(sw)}</div></div><div class="fld"><div>Отказ</div><div>${rub0(sn)}</div></div></div>`}
+ h+=`<button class="btn" id="oS">${its.length?"Отправить ещё на согласование":"Отправить клиенту на согласование"}</button>`;
+ const nx=(ORD_NEXT[o.status]||[]).filter(t=>ORD_BTN[t]);
+ for(const t of nx)h+=`<button class="btn sec" data-os="${t}">${ORD_BTN[t]}</button>`;
+ h+=`<button class="btn sec" id="oC">💬 Чат с клиентом</button><div class="err" id="oE"></div>`;
+ box.innerHTML=h;
+ const sent=new Set(its.filter(x=>dec[x.id]&&dec[x.id].d==="yes").map(x=>x.id));
+ oS.onclick=()=>ordSend(a,o,sent);
+ oC.onclick=()=>chatScr(a);
+ box.querySelectorAll("[data-os]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{await ownCall({a:"ord_status",appt:String(a.id),to:b.dataset.os});ordBox(a,box,pe)}catch(e){oE.textContent=e.message;b.disabled=false}});
+}
+const rub0=v=>(Math.round(v*100)/100).toLocaleString("ru-RU")+" ₽";
+function ordSend(a,o,sent){
+ const all=[].concat((a.wl||[]).map(x=>({id:"w"+x.i,kind:"w",name:x.n,qty:+x.q||1,price:x.p==null?null:+x.p})),(a.pl||[]).map(x=>({id:"p"+x.i,kind:"p",name:x.n+(x.b?" ("+x.b+")":""),qty:+x.q||1,price:x.p==null?null:+x.p})));
+ const back=()=>appt(akey(a),window.__ordBack);
+ head("На согласование",carTitle(carById(a.car))||"",back);
+ if(!all.length){M.innerHTML=`<p class="empty">В записи пока нет работ и запчастей.</p>`;return}
+ M.innerHTML=`<div class="blk">${all.map((x,n)=>`<label class="row"><input type="checkbox" data-n="${n}"${sent.has(x.id)?"":" checked"} style="width:22px;height:22px"><div class="m"><div>${esc(x.name)}</div><div>${nh(x.qty)}${x.price!=null?" × "+rub0(x.price)+" = "+rub0(x.qty*x.price):""}${sent.has(x.id)?" · уже согласовано":""}</div></div></label>`).join("")}</div><div class="blk frm"><label for="on">Комментарий клиенту</label><input type="text" id="on" placeholder="например: обнаружили при разборке"></div><button class="btn" id="ox">Отправить клиенту</button><div class="err" id="oe"></div>`;
+ ox.onclick=async()=>{const sel=[...M.querySelectorAll("[data-n]:checked")].map(c=>all[+c.dataset.n]);if(!sel.length){oe.textContent="Отметьте хотя бы одну позицию";return}
+  ox.disabled=true;
+  try{await ownCall({a:"ord_request",appt:String(a.id),items:sel,note:on.value.trim()});
+   try{const t=(await ownCall({a:"chat_client",car:String(a.car)})).tid;await ownCall({a:"chat_send",tid:t,text:"Нужно ваше согласование работ и запчастей",card:{t:"ord",appt:String(a.id),name:"Согласование работ и запчастей"}})}catch(e){}
+   back()}catch(e){oe.textContent=e.message;ox.disabled=false}};
+}
+let chatTimer=0;
+async function chatScr(a){
+ const back=()=>{clearInterval(chatTimer);appt(akey(a),window.__ordBack)};
+ head("Чат с клиентом",carTitle(carById(a.car))||"",back);
+ M.innerHTML=`<div class="blk" id="cm" style="max-height:55vh;overflow:auto;padding:8px"></div><div class="blk frm"><input type="text" id="ct" placeholder="Сообщение"></div><button class="btn" id="cs">Отправить</button><div class="err" id="ce"></div>`;
+ let tid;try{tid=(await ownCall({a:"chat_client",car:String(a.car)})).tid}catch(e){ce.textContent=e.message==="nokey"?"Нет ключа":e.message;return}
+ const draw=async()=>{try{const j=await ownCall({a:"chat_open",tid,days:3}),box=document.getElementById("cm");if(!box)return clearInterval(chatTimer);
+   const st=box.scrollTop+box.clientHeight>=box.scrollHeight-30;
+   box.innerHTML=(j.msgs||[]).filter(m=>!m.deleted).map(m=>{const me=m.from==="owner",tm=new Date(m.ts);return `<div style="display:flex;justify-content:${me?"flex-end":"flex-start"};margin:4px 0"><div style="max-width:82%;padding:8px 11px;border-radius:14px;background:${me?"var(--tint)":"var(--gbg)"};color:${me?"#fff":"var(--fg)"}"><div style="white-space:pre-wrap;word-break:break-word">${esc(m.text||(m.card?"🔧 "+(m.card.name||"Согласование"):m.att&&m.att.length?"📎 вложение":""))}</div><div style="font-size:11px;opacity:.7;text-align:right">${String(tm.getHours()).padStart(2,"0")}:${String(tm.getMinutes()).padStart(2,"0")}</div></div></div>`}).join("")||`<p class="empty">Сообщений пока нет</p>`;
+   if(st)box.scrollTop=box.scrollHeight}catch(e){}};
+ await draw();const bx=document.getElementById("cm");if(bx)bx.scrollTop=bx.scrollHeight;
+ clearInterval(chatTimer);chatTimer=setInterval(draw,8000);
+ const go1=async()=>{const t=ct.value.trim();if(!t)return;cs.disabled=true;try{await ownCall({a:"chat_send",tid,text:t});ct.value="";await draw();const b=document.getElementById("cm");if(b)b.scrollTop=b.scrollHeight}catch(e){ce.textContent=e.message}cs.disabled=false};
+ cs.onclick=go1;ct.onkeydown=e=>{if(e.key==="Enter")go1()};
 }
 let findTimer;
 function find(){
