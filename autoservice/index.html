@@ -792,8 +792,10 @@ async function ownCall(b){
  if(!fnTok)fnTok=await login();
  try{return await fnRaw({...b,s:fnTok})}catch(e){if(e.code===401||/вход|подпис|истёк|токен/i.test(e.message)){fnTok=await login();return fnRaw({...b,s:fnTok})}throw e}}
 const hasOwn=()=>!!fkey()||(typeof vkRole==="function"&&vkRole()==="owner");
-const ORD_NEXT={plan:["accepted"],accepted:["working"],approved:["working"],declined:["working"],working:["ready"]};
-const ORD_BTN={accepted:"Принять в работу",working:"В работу",ready:"Готов к выдаче"};
+const ORD_NEXT={plan:["accepted","working"],accepted:["working","plan"],approval:["accepted","working"],approved:["working","ready","approval","accepted"],declined:["working","ready","approval","accepted"],working:["ready","approval","accepted"],ready:["working","approval","accepted"]};
+const ORD_RANK={plan:0,accepted:1,approval:2,approved:3,declined:3,working:4,ready:5};
+const ORD_LBL={plan:"Запись на СТО",accepted:"Принят в работу",approval:"на согласование",working:"В работе",ready:"Готов к выдаче"};
+const ordBtnText=(to,from)=>ORD_RANK[to]<ORD_RANK[from]?"↩ Вернуть: "+ORD_LBL[to]:({accepted:"Принять в работу",working:"В работу",ready:"Готов к выдаче"})[to]||ORD_LBL[to];
 function askKey(back){
  head("Связь с клиентами","");
  M.innerHTML=`<div class="blk frm"><label for="kk">Ключ владельца</label><input type="text" id="kk" autocomplete="off" autocapitalize="off" placeholder="43 знака"></div><button class="btn" id="ks">Сохранить</button><div class="err" id="ke"></div><p class="empty">Ключ показывает программа на ПК: «Телефон» → «Копии и телефон…» → «Чат с клиентами». Вводится один раз.</p>`;
@@ -811,14 +813,16 @@ async function ordBox(a,box,pe){
  if(its.length){h+=`<div class="blk">${its.map(x=>{const d=dec[x.id];return `<div class="row"><div class="m"><div>${esc(x.name)}</div><div>${nh(+x.qty||1)}${x.price!=null?" × "+rub0(+x.price)+" = "+rub0((+x.qty||1)*+x.price):""}${d&&d.alt?" · вариант: "+esc(d.alt):""}</div></div><span class="pill ${d?(d.d==="yes"?"ok":"w"):"g"}">${d?(d.d==="yes"?"✓ согласовано":"✕ отказ"):"⏳ ждёт"}</span></div>`}).join("")}</div>`;
   h+=`<div class="blk"><div class="fld"><div>Согласовано</div><div>${rub0(sy)}</div></div><div class="fld"><div>Ждёт ответа</div><div>${rub0(sw)}</div></div><div class="fld"><div>Отказ</div><div>${rub0(sn)}</div></div></div>`}
  h+=`<button class="btn" id="oS">${its.length?"Отправить ещё на согласование":"Отправить клиенту на согласование"}</button>`;
- const nx=(ORD_NEXT[o.status]||[]).filter(t=>ORD_BTN[t]);
- for(const t of nx)h+=`<button class="btn sec" data-os="${t}">${ORD_BTN[t]}</button>`;
+ const nx=(ORD_NEXT[o.status]||[]).filter(t=>t!=="approval"||o.approval);
+ for(const t of nx)h+=`<button class="btn sec" data-os="${t}">${esc(ordBtnText(t,o.status))}</button>`;
  h+=`<button class="btn sec" id="oC">💬 Чат с клиентом</button><div class="err" id="oE"></div>`;
  box.innerHTML=h;
  const sent=new Set(its.filter(x=>dec[x.id]&&dec[x.id].d==="yes").map(x=>x.id));
  oS.onclick=()=>ordSend(a,o,sent);
  oC.onclick=()=>chatScr(a);
- box.querySelectorAll("[data-os]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{await ownCall({a:"ord_status",appt:String(a.id),to:b.dataset.os});ordBox(a,box,pe)}catch(e){oE.textContent=e.message;b.disabled=false}});
+ box.querySelectorAll("[data-os]").forEach(b=>b.onclick=async()=>{const t=b.dataset.os,back=ORD_RANK[t]<ORD_RANK[o.status];
+  if(back||t==="ready"){const ok=await askSheet(back?"Вернуть статус?":"Заказ готов к выдаче?",back?(t==="approval"?"Клиент снова увидит позиции и ответит заново.":"Клиент увидит: «"+ORD_LBL[t]+"».")+"":"Клиент увидит, что машина готова.",back?"Вернуть":"Готов");if(!ok)return}
+  b.disabled=true;try{await ownCall({a:"ord_status",appt:String(a.id),to:b.dataset.os});ordBox(a,box,pe)}catch(e){oE.textContent=e.message;b.disabled=false}});
 }
 const rub0=v=>(Math.round(v*100)/100).toLocaleString("ru-RU")+" ₽";
 function ordSend(a,o,sent){
