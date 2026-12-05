@@ -595,8 +595,13 @@ function appt(id,back){
  head(carTitle(c)||a.title||"Запись",dmy(a.start)+" "+a.start.slice(11,16)+(post?" · "+post:""),back);
  const pi=pend.filter(p=>p.type==="item"&&(p.akey||String(p.appt_id))===akey(a));
  // позиции берём по отдельности (wl/pl с ПК): в названиях из каталога бывают запятые, и деление строки по ", " рвало одну запчасть на несколько «строк»
- const lst=(txt,kind,arr)=>{const base=Array.isArray(arr)?arr.map(x=>String(x.n||"")+(kind==="part"&&x.b?" ("+x.b+")":"")+(kind==="part"&&+x.q!==1&&x.q!=null?" ×"+(+x.q):"")).filter(Boolean):String(txt||"").split(", ").filter(Boolean);
-   const rows=base.map(t=>`<div class="row"><div class="m"><div>${esc(t)}</div></div></div>`)
+ const rub=v=>(Math.round(v*100)/100).toLocaleString("ru-RU")+" ₽";
+ const pe=pend.filter(p=>p.type==="itemedit"&&p.akey===akey(a));
+ const lst=(txt,kind,arr)=>{
+   const base=Array.isArray(arr)?arr.map(x=>{const e=pe.filter(p=>p.kind===kind&&String(p.item_id)===String(x.i)).pop(),q=e&&e.qty!=null&&e.qty!==""?+e.qty:+x.q,pr=e&&e.price!=null&&e.price!==""?+e.price:(x.p==null?null:+x.p);
+     const t=String(x.n||"")+(kind==="part"&&x.b?" ("+x.b+")":""),sub=(q!==1||pr!=null?nh(q)+(pr!=null?" × "+rub(pr)+" = "+rub(q*pr):""):"");
+     return {t,sub,i:x.i,e,x}}).filter(r=>r.t):String(txt||"").split(", ").filter(Boolean).map(t=>({t,sub:"",i:null}));
+   const rows=base.map(r=>`<div class="row${r.i!=null&&!a.tmp?" tap":""}"${r.i!=null&&!a.tmp?` data-ei="${esc(String(r.i))}" data-ek="${kind}"`:""}><div class="m"><div>${esc(r.t)}</div>${r.sub?`<div>${esc(r.sub)}</div>`:""}</div>${r.e?`<span class="pill g">Ждёт ПК</span>`:r.i!=null&&!a.tmp?`<span style="color:var(--mut)">✎</span>`:""}</div>`)
    .concat(pi.filter(p=>p.kind===kind).map(p=>`<div class="row"><div class="m"><div>${esc(p.name+(p.brand?" ("+p.brand+")":"")+(kind==="part"&&+p.qty!==1?" ×"+p.qty:"")+(kind==="work"&&p.hours?" · "+nh(+p.hours)+" н/ч":""))}</div></div><span class="pill g">Ждёт ПК</span></div>`));
    return rows.length?`<div class="blk">${rows.join("")}</div>`:`<p class="empty">Пока нет</p>`};
  let h=`<div class="blk"><div class="fld"><div>Клиент</div><div>${esc(cl.name||"—")} ${tel(cl.phone)}</div></div><div class="fld"><div>Причина</div><div>${esc(a.reason||"—")}</div></div><div class="fld"><div>Статус</div><div>${pill(a.status)}</div></div></div>${a.tmp?`<p class="empty">Запись ещё не дошла до ПК - добавленное внесётся вместе с ней.</p>`:""}`;
@@ -618,6 +623,7 @@ function appt(id,back){
  aNt.onclick=()=>{aNb.innerHTML=`<div class="blk frm"><label for="aTx">Комментарий</label><textarea id="aTx" placeholder="Что сделали, что заметили"></textarea></div><button class="btn" id="aNs">Сохранить комментарий</button><div class="err" id="aNe"></div>`;aTx.focus();
   aNs.onclick=async()=>{if(!aTx.value.trim()){aNe.textContent="Напишите комментарий";return}aNs.disabled=true;
    try{await send({type:"note",text:aTx.value.trim(),...ref()});appt(akey(a),back)}catch(e){aNe.textContent="Не сохранилось: "+e.message;aNs.disabled=false}}};
+ M.querySelectorAll("[data-ei]").forEach(r=>r.onclick=()=>itemEdit(a,r.dataset.ek,r.dataset.ei,back));
  aW.onclick=()=>{itemQ="";itemPick("work",a,back)};aP.onclick=()=>{itemQ="";itemPick("part",a,back)};
  if(c)aC.onclick=()=>openCar(c.id,()=>appt(akey(a),back));
 }
@@ -741,6 +747,20 @@ function itemForm(kind,a,back,x,pre){pre=pre||{};
   else{const q=num(xq.value);if(!(q>0)){xe.textContent="Количество - числом";return}o.qty=String(q);
    if(x){o.brand=x.brand||"";o.article=x.art||"";if(q>(x.qty||0)&&!confirm("На складе "+nh(x.qty||0)+". Всё равно добавить?"))return}else{o.brand=xb.value.trim();o.article=xa.value.trim()}}
   xs.disabled=true;try{await send(o);appt(akey(a),back)}catch(e){xe.textContent=e.message;xs.disabled=false}};
+}
+function itemEdit(a,kind,iid,back){
+ const x=((kind==="work"?a.wl:a.pl)||[]).find(z=>String(z.i)===String(iid));if(!x)return;
+ const o=document.createElement("div");o.className="shov";
+ o.innerHTML=`<div class="shbx" role="dialog"><h3>${esc(x.n||"")}</h3><div class="frm"><label for="eq">Количество</label><input type="text" id="eq" inputmode="decimal" value="${nh(+x.q||1)}"><label for="ep">Цена за единицу, ₽</label><input type="text" id="ep" inputmode="decimal" value="${x.p==null?"":nh(+x.p)}"></div><div class="err" id="ee"></div><button class="ok" id="eo">Сохранить</button><button id="ec">Отмена</button></div>`;
+ document.body.appendChild(o);
+ o.onclick=e=>{if(e.target===o)o.remove()};ec.onclick=()=>o.remove();
+ const num=v=>parseFloat(String(v||"").replace(/\s/g,"").replace(",","."));
+ eo.onclick=async()=>{const q=num(eq.value),p=ep.value.trim()===""?null:num(ep.value);
+  if(!(q>0)){ee.textContent="Количество - числом больше нуля";return}
+  if(p!=null&&!(p>=0)){ee.textContent="Цена - числом";return}
+  if(q===+x.q&&(p==null||p===+x.p)){o.remove();return}
+  eo.disabled=true;
+  try{const m={type:"itemedit",kind,item_id:String(iid),name:x.n||"",qty:String(q),akey:akey(a),appt_id:a.id};if(p!=null)m.price=String(p);await send(m);o.remove();appt(akey(a),back)}catch(er){ee.textContent=er.message;eo.disabled=false}};
 }
 let findTimer;
 function find(){
