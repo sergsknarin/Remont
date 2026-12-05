@@ -593,6 +593,7 @@ function appt(id,back){
  const a=findAppt(id);if(!a){back&&back();return}
  const c=carById(a.car),cl=cliById(a.client)||{},post=(D.posts.find(p=>String(p.id)===String(a.post))||{}).name||"";
  head(carTitle(c)||a.title||"Запись",dmy(a.start)+" "+a.start.slice(11,16)+(post?" · "+post:""),back);
+ const psT=(pend.filter(p=>p.type==="apptstatus"&&p.akey===akey(a)).pop()||{}).status||"";
  const pi=pend.filter(p=>p.type==="item"&&(p.akey||String(p.appt_id))===akey(a));
  // позиции берём по отдельности (wl/pl с ПК): в названиях из каталога бывают запятые, и деление строки по ", " рвало одну запчасть на несколько «строк»
  const rub=v=>(Math.round(v*100)/100).toLocaleString("ru-RU")+" ₽";
@@ -609,7 +610,7 @@ function appt(id,back){
  const pend$=k=>pi.filter(p=>p.kind===k&&p.price!==undefined&&p.price!=="").reduce((t,p)=>t+(k==="part"?(+p.qty||1):1)*+p.price,0);
  const nPend=pi.filter(p=>p.price!==undefined&&p.price!=="").length;
  const sW=sm(a.wl,"work")+pend$("work"),sP=sm(a.pl,"part")+pend$("part"),hasP=(Array.isArray(a.wl)&&(a.wl.concat(a.pl||[])).some(x=>x.p!=null))||nPend>0;
- let h=`<div class="blk"><div class="fld"><div>Клиент</div><div>${esc(cl.name||"—")} ${tel(cl.phone)}</div></div><div class="fld"><div>Причина</div><div>${esc(a.reason||"—")}</div></div><div class="fld"><div>Статус</div><div>${pill(a.status)}</div></div></div>${a.tmp?`<p class="empty">Запись ещё не дошла до ПК - добавленное внесётся вместе с ней.</p>`:""}`;
+ let h=`<div class="blk"><div class="fld"><div>Клиент</div><div>${esc(cl.name||"—")} ${tel(cl.phone)}</div></div><div class="fld"><div>Причина</div><div>${esc(a.reason||"—")}</div></div><div class="fld${a.id?" tap":""}" id="aSt"><div>Статус</div><div>${pill(psT||a.status)}${psT?` <span class="pill g">Ждёт ПК</span>`:a.id?` <span style="color:var(--mut)">✎</span>`:""}</div></div></div>${a.tmp?`<p class="empty">Запись ещё не дошла до ПК - добавленное внесётся вместе с ней.</p>`:""}`;
  h+=`<div class="bh">Работы${hasP&&sW?" · "+rub(sW):""}</div>${lst(a.works,"work",a.wl)}<button class="btn sec" id="aW">＋ Работа</button>`;
  h+=`<div class="bh">Запчасти${hasP&&sP?" · "+rub(sP):""}</div>${lst(a.parts,"part",a.pl)}<button class="btn sec" id="aP">＋ Запчасть</button>`;
  if(hasP)h+=`<div class="blk"><div class="fld"><div>Итого по записи</div><div><b>${rub(sW+sP)}</b>${pe.length?" · с вашими правками":""}${nPend?" · предварительно, часть ещё не на ПК":""}</div></div></div>`;
@@ -630,6 +631,7 @@ function appt(id,back){
  aNt.onclick=()=>{aNb.innerHTML=`<div class="blk frm"><label for="aTx">Комментарий</label><textarea id="aTx" placeholder="Что сделали, что заметили"></textarea></div><button class="btn" id="aNs">Сохранить комментарий</button><div class="err" id="aNe"></div>`;aTx.focus();
   aNs.onclick=async()=>{if(!aTx.value.trim()){aNe.textContent="Напишите комментарий";return}aNs.disabled=true;
    try{await send({type:"note",text:aTx.value.trim(),...ref()});appt(akey(a),back)}catch(e){aNe.textContent="Не сохранилось: "+e.message;aNs.disabled=false}}};
+ if(a.id&&document.getElementById("aSt"))aSt.onclick=()=>statusSheet(a,back);
  M.querySelectorAll("[data-ei]").forEach(r=>r.onclick=()=>itemEdit(a,r.dataset.ek,r.dataset.ei,back));
  aW.onclick=()=>{itemQ="";itemPick("work",a,back)};aP.onclick=()=>{itemQ="";itemPick("part",a,back)};
  if(c)aC.onclick=()=>openCar(c.id,()=>appt(akey(a),back));
@@ -851,6 +853,20 @@ function sugPrice(kind,ref,hist,hours){const W=kind==="work",num=v=>parseFloat(S
  const base=hp>0?hp:rp>0?rp:null;
  if(base!=null){return rh>0&&hv>0&&Math.abs(hv-rh)>1e-9?Math.round(base/rh*hv*100)/100:base}
  return D.rate>0&&hv>0?Math.round(D.rate*hv*100)/100:null}
+const APPT_ST=["Запланирована","Открыт","В работе","Закрыт"];
+function statusSheet(a,back){
+ const cur=(pend.filter(p=>p.type==="apptstatus"&&p.akey===akey(a)).pop()||{}).status||a.status;
+ const o=document.createElement("div");o.className="shov";
+ o.innerHTML=`<div class="shbx" role="dialog"><h3>Статус записи</h3>${APPT_ST.map(t=>`<button data-st="${t}"${t===cur?' class="ok"':""}>${t===cur?"✓ ":""}${t}</button>`).join("")}<button id="stc">Отмена</button></div>`;
+ document.body.appendChild(o);o.onclick=e=>{if(e.target===o)o.remove()};
+ o.querySelector("#stc").onclick=()=>o.remove();
+ o.querySelectorAll("[data-st]").forEach(b=>b.onclick=async()=>{const t=b.dataset.st;if(t===cur){o.remove();return}
+  if(t==="Закрыт"&&!(await askSheet("Закрыть запись?","Запчасти спишутся со склада, как при закрытии в программе.","Закрыть")))return;
+  o.remove();
+  try{await send({type:"apptstatus",appt_id:a.id,status:t,akey:akey(a)})}catch(e){}
+  if(t==="В работе"&&hasOwn()){   // заказ клиента - тоже «В работе» (если согласование подключено)
+   try{let od=(await ownCall({a:"ord_get",appt:String(a.id)})).order;if(od.status==="plan")await ownCall({a:"ord_status",appt:String(a.id),to:"accepted"});await ownCall({a:"ord_status",appt:String(a.id),to:"working"})}catch(e){}}
+  appt(akey(a),back)})}
 let findTimer;
 function find(){
  head("Поиск","VIN, госномер, артикул");
