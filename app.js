@@ -1,6 +1,6 @@
 /* Справочник ремонта — шаг 4: фото (качество, подсказка, ⭐, память) */
 'use strict';
-const APP_VERSION = '0.42.0';
+const APP_VERSION = '0.42.1';
 // Настройки программы — config.js (JetService: своё имя, своё хранилище, только Jetour). Нет файла — общий справочник.
 const APP = Object.assign({ name: 'Справочник ремонта', db: 'repairRef', ls: 'rr_', only: '' }, window.APP_CFG || {});
 
@@ -70,7 +70,8 @@ async function save() { if (!(await Store.set('db', DB))) toast('Не удало
 function worksFor(brandId, modelId, engineId) {
   const b = findBrand(brandId), hidden = new Set((b && b.hidden) || []);
   const own = DB.items.filter(i => i.brand === brandId && (!i.model || i.model === modelId) && (!i.engine || i.engine === engineId)); // engine - вариант двигателя (0.18.0, как в программе для ПК)
-  const over = new Map(own.filter(i => i.overrides).map(i => [i.overrides, i]));
+  const spec = i => (i.model ? 2 : 0) + (i.engine ? 1 : 0);   // 0.42.1: замена для модели важнее замены для всей марки
+  const over = new Map(own.filter(i => i.overrides).sort((a, b) => spec(a) - spec(b)).map(i => [i.overrides, i]));
   // изменённая для марки работа стоит на месте общей
   return DB.templates.filter(t => !hidden.has(t.id)).map(t => over.has(t.id) ? { ...over.get(t.id), src: 'own' } : { ...t, src: 'tpl' })
     .concat(own.filter(i => !i.overrides).map(i => ({ ...i, src: 'own' })));
@@ -304,16 +305,34 @@ async function addWork(c, groupPrefix) {
     name: r.name, group: r.group || 'Прочее', hours: num(r.hours), ...priceVals(r), note: r.note });
   await save(); render(); toast('Работа добавлена в «' + (r.group || 'Прочее') + '»');
 }
-// Объект работы, который можно менять. Для общей — спросить: только для марки (копия) или для всех.
+// Объект работы, который можно менять. Общая работа - спросить: только для модели, для всей марки или для всех марок.
+// 0.42.1: раньше можно было только «для марки» или «для всех», поэтому цена у Wrangler менялась и у Grand Cherokee и у всей марки.
 async function editable(w, c) {
-  if (w.src !== 'tpl') return DB.items.find(i => i.id === w.id);
+  const own = w.src === 'tpl' ? null : DB.items.find(i => i.id === w.id);
+  const modelName = c.model ? c.brand.name + ' ' + c.model.name : '';
+  const modelCopy = base => {   // копия только для этой модели
+    const cp = { ...structuredClone(base), id: newId('w'), brand: c.brand.id, model: c.model.id, overrides: base.overrides || base.id };
+    delete cp.engine; if (c.engine) cp.engine = c.engine;
+    return cp;
+  };
+  if (own) {
+    // своя работа: если она общая для марки и заменяет общую - можно сделать копию только для модели
+    if (!c.model || own.model || !own.overrides) return own;
+    const k = await ask('Эта работа изменена для всей марки ' + c.brand.name + '. Что изменить?', [
+      { k: 'model', t: 'Только для ' + modelName, cls: 'pri' }, { k: 'brand', t: 'Для всех моделей ' + c.brand.name }, { k: null, t: 'Отмена' }]);
+    if (!k) return null;
+    if (k === 'brand') return own;
+    const cp = modelCopy(own); DB.items.push(cp); state.path[state.path.length - 1].id = cp.id; history.replaceState(navState(), '');
+    return cp;
+  }
   if (!state.allScope) state.allScope = new Set();
-  let scope = state.allScope.has(w.id) ? 'all' : await ask('Это общая работа — она есть у всех марок. Что изменить?', [
-    { k: 'brand', t: 'Только для ' + c.brand.name }, { k: 'all', t: 'Для всех марок' }, { k: null, t: 'Отмена' }]);
+  let scope = state.allScope.has(w.id) ? 'all' : await ask('Это общая работа — она есть у всех марок. Что изменить?',
+    (c.model ? [{ k: 'model', t: 'Только для ' + modelName, cls: 'pri' }] : []).concat([
+      { k: 'brand', t: c.model ? 'Для всех моделей ' + c.brand.name : 'Только для ' + c.brand.name }, { k: 'all', t: 'Для всех марок' }, { k: null, t: 'Отмена' }]));
   if (!scope) return null;
   const t = DB.templates.find(x => x.id === w.id);
   if (scope === 'all') { state.allScope.add(w.id); return t; }
-  const copy = { ...structuredClone(t), id: newId('w'), brand: c.brand.id, model: null, overrides: t.id };
+  const copy = scope === 'model' ? modelCopy(t) : { ...structuredClone(t), id: newId('w'), brand: c.brand.id, model: null, overrides: t.id };
   DB.items.push(copy); state.path[state.path.length - 1].id = copy.id; history.replaceState(navState(), '');
   return copy;
 }
